@@ -27,6 +27,8 @@ function mergeHabits(l,r){if(!r||!Array.isArray(r.habits))return l;if(!l||!Array
   hs.push(Object.assign({},base,extra,{days,ts},Object.keys(log).length?{log}:{}))}
  return{habits:hs,updatedAt:Math.max(l.updatedAt||0,r.updatedAt||0)}}
 function mergeObj(l,r){if(!r)return l;if(!l)return r;return(r.updatedAt||0)>(l.updatedAt||0)?r:l}
+// v91: meta merges as a whole (newest wins) but meta.importantDates keeps its own newest copy.
+function mergeMeta(l,r){const m=mergeObj(l,r);if(!m)return m;const a=l&&l.importantDates,b=r&&r.importantDates;const n=!a?b:!b?a:((b.updatedAt||0)>(a.updatedAt||0)?b:a);if(n&&m.importantDates!==n)return Object.assign({},m,{importantDates:n});return m}
 // Business Journal entries get a stable id (legacy rows: date + text hash) so edits merge per row and are not wiped.
 function bjHash(s){let h=0x811c9dc5;for(const ch of String(s||'')){h^=ch.charCodeAt(0);h=Math.imul(h,0x01000193)>>>0}return h.toString(36)}
 function normBiz(arr){const seen={};return(arr||[]).filter(e=>e).map(e=>{if(e.deleted){if(!e.id)return null;seen[e.id]=1;return{id:e.id,deleted:true,updatedAt:e.updatedAt||0}}
@@ -35,10 +37,10 @@ function normBiz(arr){const seen={};return(arr||[]).filter(e=>e).map(e=>{if(e.de
 const withTombs=(arr,tombs)=>arr.concat(Object.keys(tombs).filter(id=>!arr.some(x=>x.id===id)).map(id=>({id,deleted:true,updatedAt:tombs[id]})));
 const split=list=>({live:list.filter(x=>!x.deleted),tombs:Object.fromEntries(list.filter(x=>x.deleted).map(x=>[x.id,x.updatedAt||0]))});
 // Full doc merge. Doc = {items, habits, journal, flow, meta, businessJournal, updatedAt}
-function mergeDoc(L,R){R=R||{};const items=mergeList(L.items,R.items),journal=mergeList(L.journal,R.journal),flow=mergeList(L.flow,R.flow),habits=mergeHabits(L.habits,R.habits),meta=mergeObj(L.meta,R.meta),businessJournal=mergeList(normBiz(L.businessJournal),normBiz(R.businessJournal));
+function mergeDoc(L,R){R=R||{};const items=mergeList(L.items,R.items),journal=mergeList(L.journal,R.journal),flow=mergeList(L.flow,R.flow),habits=mergeHabits(L.habits,R.habits),meta=mergeMeta(L.meta,R.meta),businessJournal=mergeList(normBiz(L.businessJournal),normBiz(R.businessJournal));
  const ts=[...items,...journal,...flow,...businessJournal].map(x=>x.updatedAt||0).concat((habits&&habits.updatedAt)||0,(meta&&meta.updatedAt)||0,R.updatedAt||0,L.updatedAt||0);
  return{app:'hey-murph',version:2,updatedAt:Math.max(...ts),items,habits,journal,flow,meta:meta||{lastReviewAt:0,updatedAt:0},businessJournal}}
 function sameDoc(a,b){if(!a||!b)return false;const sig=l=>JSON.stringify((l||[]).map(x=>[x.id,x.updatedAt||0,!!x.deleted]).sort());
- return sig(a.items)===sig(b.items)&&sig(a.journal)===sig(b.journal)&&sig(a.flow)===sig(b.flow)&&JSON.stringify(a.habits||{})===JSON.stringify(b.habits||{})&&((a.meta||{}).updatedAt||0)===((b.meta||{}).updatedAt||0)&&sig(a.businessJournal)===sig(b.businessJournal)}
-const api={mergeHabits,sameDoc,hashOf,stampList,stampObj,mergeList,mergeObj,normBiz,bjHash,mergeDoc,withTombs,split};
+ return sig(a.items)===sig(b.items)&&sig(a.journal)===sig(b.journal)&&sig(a.flow)===sig(b.flow)&&JSON.stringify(a.habits||{})===JSON.stringify(b.habits||{})&&((a.meta||{}).updatedAt||0)===((b.meta||{}).updatedAt||0)&&JSON.stringify((a.meta||{}).importantDates||null)===JSON.stringify((b.meta||{}).importantDates||null)&&sig(a.businessJournal)===sig(b.businessJournal)}
+const api={mergeMeta,mergeHabits,sameDoc,hashOf,stampList,stampObj,mergeList,mergeObj,normBiz,bjHash,mergeDoc,withTombs,split};
 if(typeof module!=='undefined')module.exports=api;else root.SyncCore=api})(this);

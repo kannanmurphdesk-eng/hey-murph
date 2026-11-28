@@ -35,8 +35,9 @@ function renderBoard(){const el=$('#board');const F=openIn('focus').sort(fOrd),p
  const cols=BCOLS.filter(c=>!c.opt||by[c.k].length).map(c=>`<div class="bcol" data-col="${c.k}" style="--h:${c.h}"><div class="bch"><span>${c.n}</span><b class="bcn">${by[c.k].length}</b></div>${by[c.k].sort(srt).map(i=>bNote(i,false)).join('')||'<div class="bempty">Empty zone. Drop a note here.</div>'}</div>`).join('');
  const dl=bShowAllDone?done:done.slice(0,12);
  const dcol=`<div class="bcol bcold" data-col="done" style="--h:#555"><div class="bch"><span>Done</span><b class="bcn">${done.length}</b></div>${dl.map(i=>bNote(i,true)).join('')||'<div class="bempty">Drop a finished note here.</div>'}${done.length>12?`<button type="button" class="bmore" data-bmore>${bShowAllDone?'Show fewer':'Show all '+done.length}</button>`:''}</div>`;
- el.innerHTML=`<div class="bhd"><h2>Dashboard</h2><div class="bsub">Drag a note by the dots to another column. Tap a note to add sub-tasks and tick them off. Syncs through Dropbox.</div></div>
+ el.innerHTML=`<div class="bhd2"><div class="bhd"><div class="btog"><button type="button" class="on">Tasks</button><button type="button" data-bcal>Calendar</button></div><h2>Dashboard</h2><div class="bsub">Drag a note by the dots to another column. Tap a note to add sub-tasks and tick them off. Syncs through Dropbox.</div></div>${bSide()}</div>
  <div class="fbox"><div class="fbh"><b>Focus list</b><span>${F.length}/${CAP} · P1 ${p1}/${TOPCAP}</span></div><div class="fgrid">${slots}</div></div>
+ ${idBox()}
  <div class="bbar"><span class="bpill">To do List (${open.length})</span><span class="blinks">List view: <a data-lv="focus">Focus</a> · <a data-lv="todo">To do</a></span></div>
  <form class="badd" id="bAdd"><input id="bAddIn" placeholder="New task, for example: Call NIT Calicut for tender feedback" autocomplete="off"><select id="bAddCol" aria-label="Task type">${BCOLS.map(c=>`<option value="${c.k}"${c.k==='ns'?' selected':''}>${c.n}</option>`).join('')}</select><button>Add task</button></form>
  <div class="bcols">${cols}${dcol}</div><div class="bfoot">${open.length} pending, ${done.length} done</div>`}
@@ -85,4 +86,23 @@ function openNote(id){const i=items.find(x=>x.id===id);if(!i)return;let d=$('#bS
  <form class="bsadd"><input id="bSubIn" placeholder="Add a sub-task" autocomplete="off"><button>Add</button></form>
  <div class="btns"><button type="button" data-b="close">Close</button><button type="button" data-b="done">${i.done?'Undo done':'Done'}</button><button type="button" class="primary" data-b="details">Details</button></div>`;
  if(!d.open)d.showModal()}
+
+// ---- v91: Important dates (5 slots) in meta.importantDates {slots:[{date,text}],updatedAt}; synced with meta.
+const IDN=5;
+function idSlots(){let a=[];try{a=(META.importantDates&&Array.isArray(META.importantDates.slots))?META.importantDates.slots:[]}catch(e){}const o=[];for(let k=0;k<IDN;k++){const x=a[k]||{};o.push({date:String(x.date||''),text:String(x.text||'')})}return o}
+function idSave(sl){try{const now=Date.now();META.importantDates={slots:sl,updatedAt:now};META.updatedAt=now;msave()}catch(e){toast('Could not save important dates')}}
+const idOn=d=>idSlots().filter(x=>x.date===d&&(x.text||x.date));
+function idBox(){const sl=idSlots(),t=today();return`<div class="fbox idbox"><div class="fbh"><b>Important dates</b><span>${sl.filter(x=>x.date||x.text).length}/${IDN}</span></div><div class="idg">${sl.map((x,k)=>`<div class="idr${x.date&&x.date<t?' past':''}${x.date===t?' tdy':''}" data-idk="${k}"><span class="fn">${k+1}</span><input type="date" class="idd" value="${esc(x.date)}" aria-label="Important date ${k+1}"><input class="idt" value="${esc(x.text)}" placeholder="What happens" maxlength="120" aria-label="What happens on date ${k+1}"></div>`).join('')}</div></div>`}
+$('#board').addEventListener('change',e=>{const r=e.target.closest('[data-idk]');if(!r)return;const sl=idSlots(),k=+r.dataset.idk;sl[k]={date:r.querySelector('.idd').value,text:r.querySelector('.idt').value.trim()};idSave(sl)});
+$('#board').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest('.idt'))e.target.blur()});
+// ---- v91: clock + small month calendar (tap → Calendar tab)
+function bSide(){const n=new Date(),y=n.getFullYear(),m=n.getMonth(),t=today(),first=new Date(y,m,1),nd=new Date(y,m+1,0).getDate(),lead=(first.getDay()+6)%7;
+ const ids=new Set(idSlots().filter(x=>x.date).map(x=>x.date));let c='';for(let k=0;k<lead;k++)c+='<i></i>';
+ for(let d=1;d<=nd;d++){const iso=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;let lg=null;try{lg=typeof calLog==='function'?calLog(iso):null}catch(e){}
+  c+=`<i class="${iso===t?'tdy':''}${ids.has(iso)?' imp':''}"${lg&&lg.type&&typeof CALC!=='undefined'?` style="--tc:${CALC[lg.type]||'transparent'}"`:''}>${d}</i>`}
+ return`<div class="bside" data-bcal role="button" tabindex="0" aria-label="Open calendar"><div class="bclock" id="bClock">${bTime()}</div><div class="bcdate">${n.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'})}</div>
+ <div class="bmini"><div class="bmh">${first.toLocaleDateString('en-IN',{month:'long',year:'numeric'})}</div><div class="bmw">${['M','T','W','T','F','S','S'].map(x=>`<b>${x}</b>`).join('')}</div><div class="bmg">${c}</div></div></div>`}
+const bTime=()=>new Date().toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true});
+setInterval(()=>{const c=document.getElementById('bClock');if(c)c.textContent=bTime()},15000);
+$('#board').addEventListener('click',e=>{if(e.target.closest('[data-bcal]')){view='travel';if(typeof dlMon!=='undefined')dlMon=today().slice(0,7);render();scrollTo(0,0)}});
 if(view==='board')render();

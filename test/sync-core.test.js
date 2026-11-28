@@ -47,3 +47,8 @@ test('legacy businessJournal rows get the same stable id and local edits are kep
  assert.equal(newer.businessJournal[0].status,'Done');
  assert.equal(C.mergeDoc({items:[],journal:[],habits:{habits:[],updatedAt:0},businessJournal:local},{items:[],journal:[],habits:{habits:[],updatedAt:1}}).businessJournal[0].status,'In progress');
 });
+test('v91: meta.importantDates keeps its newest copy whichever meta wins',()=>{
+ const idA={slots:[{date:'2026-12-01',text:'A'}],updatedAt:50},idB={slots:[{date:'2026-12-02',text:'B'}],updatedAt:90};
+ let m=C.mergeMeta({lastReviewAt:1,updatedAt:100,importantDates:idA},{lastReviewAt:2,updatedAt:60,importantDates:idB});assert.equal(m.lastReviewAt,1);assert.equal(m.importantDates.slots[0].text,'B');
+ m=C.mergeMeta({updatedAt:10},{updatedAt:5,importantDates:idA});assert.equal(m.importantDates.slots[0].text,'A');
+ const d=C.mergeDoc({items:[],meta:{updatedAt:100}},{items:[],meta:{updatedAt:100,importantDates:idA}});assert.equal(d.meta.importantDates.text,undefined);assert.ok(!C.sameDoc({items:[],meta:{updatedAt:100}},d))});
