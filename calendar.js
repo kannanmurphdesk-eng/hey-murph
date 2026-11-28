@@ -4,7 +4,7 @@ const CALC={local:'#2fd3e0',out:'#ff8a3d',office:'#8f9bb3',hol:'#ff7ad9',leave:'
 const calIso=dt=>new Date(dt-dt.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const calLog=d=>{const i=dlHi();if(i===null)return null;const e=(H.habits[i].log||{})[d];return e&&!e.del?e:null};
 const calDue=d=>items.filter(x=>x.due===d);
-let calV='grid'; // Grid | List (full month either way)
+let calV='list'; // v92: month list only (grid removed) // Grid | List (full month either way)
 const calImp=d=>typeof idOn==='function'?idOn(d):[];
 function calCell(d,t){const im=calImp(d),e=calLog(d),open=calDue(d).filter(x=>!x.done),od=d<t&&open.length,dn=+d.slice(8),dow=new Date(d+'T00:00').getDay();
  return `<button class="calc${d===t?' tdy':''}${dow===0?' sun':''}${e&&e.type?' lg':''}${d>t?' fut':''}" data-cal="${d}"${e&&e.type?` style="--tc:${CALC[e.type]||'#8f6bff'}"`:''} aria-label="${fmd(d)}${e&&e.type?', '+dlName(e.type):''}${open.length?', '+open.length+' task(s)':''}">
@@ -16,9 +16,8 @@ function calHtml(){const[y,m]=dlMon.split('-').map(Number),first=new Date(y,m-1,
  let cells='';for(let k=0;k<lead;k++)cells+='<span class="calc nil"></span>';cells+=days.map(d=>calCell(d,t)).join('');for(let k=(lead+n)%7?7-(lead+n)%7:0;k>0;k--)cells+='<span class="calc nil"></span>';
  const ml=first.toLocaleDateString('en-IN',{month:'long',year:'numeric'}),due=items.filter(x=>!x.done&&x.due&&x.due.startsWith(dlMon)).length;
  return `<div class="hcard calcard" id="calCard" style="--c:#FFB83F"><div class="calh"><button data-dlm="-1" aria-label="Previous month">‹</button><b>${ml}</b><button data-dlm="1" aria-label="Next month">›</button><button class="caltd" data-caltoday="1"${dlMon===t.slice(0,7)?' disabled':''}>Today</button></div>
- <div class="caltg"><button data-calv="grid" class="${calV==='grid'?'on':''}">▦ Month grid</button><button data-calv="list" class="${calV==='list'?'on':''}">☰ Month list</button></div>
- ${calV==='list'?`<div class="call">${days.map(d=>calRow(d,t)).join('')}</div>`:`<div class="calw">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((w,k)=>`<span${k===6?' class="sun"':''}>${w}</span>`).join('')}</div><div class="calg">${cells}</div>`}
- <div class="calf"><span>${calV==='list'?'Every day of the month':'Full month · weeks Mon–Sun'} · tap a day to log, add tasks or see important dates (★)</span><span>${due?`${due} task${due>1?'s':''} due`:''}</span></div></div>`}
+ <div class="call">${days.map(d=>calRow(d,t)).join('')}</div>
+ <div class="calf"><span>Every day of the month · tap a day to log, add tasks or see important dates (★)</span><span>${due?`${due} task${due>1?'s':''} due`:''}</span></div></div>`}
 const _calRT=renderTravel;renderTravel=function(){_calRT.apply(this,arguments);$('#travel').insertAdjacentHTML('afterbegin',calHtml());const g=$('#calDay');if(g&&g.open)calDraw()};
 $('#travel').addEventListener('click',e=>{const c=e.target.closest('[data-cal]'),td=e.target.closest('[data-caltoday]'),cv=e.target.closest('[data-calv]');if(cv){calV=cv.dataset.calv;renderTravel()}else if(c)calOpen(c.dataset.cal);else if(td){dlMon=dAgo(0).slice(0,7);renderTravel()}});
 // ---- day sheet
