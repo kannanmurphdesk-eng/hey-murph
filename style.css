@@ -641,3 +641,11 @@ button.danger,.danger{color:#c62839}
 .dlty label:nth-child(4) input:checked+span{background:#fce7f3;border-color:#db2777;color:#831843}
 .dlty label:nth-child(5) input:checked+span{background:#fef3c7;border-color:#d97706;color:#78350f}
 .dlty label:nth-child(6) input:checked+span{background:#ede9fe;border-color:#7c3aed;color:#4c1d95}
+/* v95: mini month on Dashboard filled by travel type */
+#board .bmg{gap:2px}
+#board .bmg i{border-bottom:0;padding:3px 0}
+#board .bmg i.lgd{background:var(--cf);color:var(--ct);border:1px solid var(--cb);font-weight:700}
+#board .bmg i.tdy{outline:2.5px solid #0f172a;outline-offset:0;font-weight:700}
+#board .bmg i.tdy:not(.lgd){background:#fff;color:#0f172a}
+#board .bmg i.imp:after{color:#b45309}
+#board .bmg i.lgd.imp{color:var(--ct)}

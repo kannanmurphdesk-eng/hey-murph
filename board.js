@@ -99,7 +99,7 @@ $('#board').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest(
 function bSide(){const n=new Date(),y=n.getFullYear(),m=n.getMonth(),t=today(),first=new Date(y,m,1),nd=new Date(y,m+1,0).getDate(),lead=(first.getDay()+6)%7;
  const ids=new Set(idSlots().filter(x=>x.date).map(x=>x.date));let c='';for(let k=0;k<lead;k++)c+='<i></i>';
  for(let d=1;d<=nd;d++){const iso=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;let lg=null;try{lg=typeof calLog==='function'?calLog(iso):null}catch(e){}
-  c+=`<i class="${iso===t?'tdy':''}${ids.has(iso)?' imp':''}"${lg&&lg.type&&typeof CALC!=='undefined'?` style="--tc:${CALC[lg.type]||'transparent'}"`:''}>${d}</i>`}
+  c+=`<i class="${iso===t?'tdy':''}${ids.has(iso)?' imp':''}${lg&&lg.type?' lgd t-'+lg.type:''}">${d}</i>`}
  return`<div class="bside" data-bcal role="button" tabindex="0" aria-label="Open calendar"><div class="bclock" id="bClock">${bTime()}</div><div class="bcdate">${n.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'})}</div>
  <div class="bmini"><div class="bmh">${first.toLocaleDateString('en-IN',{month:'long',year:'numeric'})}</div><div class="bmw">${['M','T','W','T','F','S','S'].map(x=>`<b>${x}</b>`).join('')}</div><div class="bmg">${c}</div></div></div>`}
 const bTime=()=>new Date().toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true});
