@@ -11,6 +11,14 @@ const BCOLS=[
 const BCK=BCOLS.map(c=>c.k),BCOL=Object.fromEntries(BCOLS.map(c=>[c.k,c]));
 const FT2COL={'Damage control':'dc','Preventive damage control':'pdc','Necessary task':'ns'};
 let bShowAllDone=false;
+// v96: each type group is a dropdown, collapsed until tapped. Open/closed state stays on this device only.
+const BOPENK='heymurph.boardOpen.v1';
+function bOpenMap(){try{const o=JSON.parse(localStorage.getItem(BOPENK));return o&&typeof o==='object'?o:{}}catch(e){return{}}}
+function bIsOpen(k){return!!bOpenMap()[k]}
+function bSetOpen(k,on){const o=bOpenMap();if(on)o[k]=true;else delete o[k];try{localStorage.setItem(BOPENK,JSON.stringify(o))}catch(e){}}
+function bToggle(k){bSetOpen(k,!bIsOpen(k));render()}
+function bColHtml(k,name,h,inner,n){const on=bIsOpen(k);
+ return`<div class="bcol${on?' open':' shut'}${k==='done'?' bcold':''}" data-col="${k}" style="--h:${h}"><button type="button" class="bch" data-btog="${k}" aria-expanded="${on?'true':'false'}"><i class="bchev" aria-hidden="true"></i><span>${name}</span><b class="bcn">${n}</b></button><div class="bbody">${on?inner:''}</div></div>`}
 // v90: Focus slots follow item.forder (set by Murph ops) when present, then P1 first, then oldest first.
 const fOrd=(a,b)=>((a.forder??99)-(b.forder??99))||(b.top-a.top)||(a.created-b.created);
 function colOf(i){if(BCK.includes(i.col))return i.col;const tg=i.tags||[];
@@ -32,9 +40,9 @@ function renderBoard(){const el=$('#board');const F=openIn('focus').sort(fOrd),p
  const open=openIn('todo'),done=items.filter(i=>i.done&&i.list==='todo').sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
  const by={};for(const k of BCK)by[k]=[];for(const i of open)by[colOf(i)].push(i);
  const srt=(a,b)=>(isOver(b)-isOver(a))||todoSort(a,b);
- const cols=BCOLS.filter(c=>!c.opt||by[c.k].length).map(c=>`<div class="bcol" data-col="${c.k}" style="--h:${c.h}"><div class="bch"><span>${c.n}</span><b class="bcn">${by[c.k].length}</b></div>${by[c.k].sort(srt).map(i=>bNote(i,false)).join('')||'<div class="bempty">Empty zone. Drop a note here.</div>'}</div>`).join('');
+ const cols=BCOLS.filter(c=>!c.opt||by[c.k].length).map(c=>bColHtml(c.k,c.n,c.h,by[c.k].sort(srt).map(i=>bNote(i,false)).join('')||'<div class="bempty">Empty zone. Drop a note here.</div>',by[c.k].length)).join('');
  const dl=bShowAllDone?done:done.slice(0,12);
- const dcol=`<div class="bcol bcold" data-col="done" style="--h:#555"><div class="bch"><span>Done</span><b class="bcn">${done.length}</b></div>${dl.map(i=>bNote(i,true)).join('')||'<div class="bempty">Drop a finished note here.</div>'}${done.length>12?`<button type="button" class="bmore" data-bmore>${bShowAllDone?'Show fewer':'Show all '+done.length}</button>`:''}</div>`;
+ const dcol=bColHtml('done','Done','#555',(dl.map(i=>bNote(i,true)).join('')||'<div class="bempty">Drop a finished note here.</div>')+(done.length>12?`<button type="button" class="bmore" data-bmore>${bShowAllDone?'Show fewer':'Show all '+done.length}</button>`:''),done.length);
  el.innerHTML=`<div class="bhd2"><div class="bhd"><div class="btog"><button type="button" class="on">Tasks</button><button type="button" data-bcal>Calendar</button></div><h2>Dashboard</h2><div class="bsub">Drag a note by the dots to another column. Tap a note to add sub-tasks and tick them off. Syncs through Dropbox.</div></div>${bSide()}</div>
  <div class="fbox"><div class="fbh"><b>Focus list</b><span>${F.length}/${CAP} · P1 ${p1}/${TOPCAP}</span></div><div class="fgrid">${slots}</div></div>
  ${idBox()}
@@ -43,12 +51,13 @@ function renderBoard(){const el=$('#board');const F=openIn('focus').sort(fOrd),p
  <div class="bcols">${cols}${dcol}</div><div class="bfoot">${open.length} pending, ${done.length} done</div>`}
 // ---- events
 $('#board').addEventListener('submit',e=>{if(e.target.id!=='bAdd')return;e.preventDefault();const t=$('#bAddIn').value.trim(),k=$('#bAddCol').value;if(!t)return;
- const i=mk(t,'todo',{col:k,tags:BCOL[k].tag?[BCOL[k].tag]:[]});items.push(i);save();render();toast('Added to '+BCOL[k].n);setTimeout(()=>{const x=$('#bAddIn');if(x)x.focus()},0)});
+ const i=mk(t,'todo',{col:k,tags:BCOL[k].tag?[BCOL[k].tag]:[]});items.push(i);bSetOpen(k,true);save();render();toast('Added to '+BCOL[k].n);setTimeout(()=>{const x=$('#bAddIn');if(x)x.focus()},0)});
 function fAdd(inp){const t=inp.value.trim();if(!t)return;inp.value='';add(t,'focus')}
 $('#board').addEventListener('keydown',e=>{const f=e.target.closest('.fin');if(f&&e.key==='Enter'){e.preventDefault();fAdd(f)}});
 $('#board').addEventListener('focusout',e=>{const f=e.target.closest('.fin');if(f&&f.value.trim())fAdd(f)});
 $('#board').addEventListener('click',e=>{if(bDrag.moved)return;
  const lv=e.target.closest('[data-lv]');if(lv){view=lv.dataset.lv;render();scrollTo(0,0);return}
+ const tg=e.target.closest('[data-btog]');if(tg){bToggle(tg.dataset.btog);return}
  if(e.target.closest('[data-bmore]')){bShowAllDone=!bShowAllDone;render();return}
  const fs=e.target.closest('.fslot[data-fid]');if(fs){openView(fs.dataset.fid);return}
  const n=e.target.closest('.bnote');if(n&&!e.target.closest('.bh'))openNote(n.dataset.id)});
@@ -67,7 +76,7 @@ function bHot(c){if(c!==bDrag.over){if(bDrag.over)bDrag.over.classList.remove('b
 function bEnd(drop){cancelAnimationFrame(bDrag.raf);const id=bDrag.id,c=bDrag.over;if(bDrag.ghost)bDrag.ghost.remove();if(bDrag.src)bDrag.src.classList.remove('bsrc');if(c)c.classList.remove('bhot');
  bDrag.ghost=bDrag.src=bDrag.over=null;bDrag.id=null;setTimeout(()=>bDrag.moved=false,50);
  if(!drop||!id||!c)return;const k=c.dataset.col,i=items.find(x=>x.id===id);if(!i)return;
- if(k==='done'){if(!i.done){setDone(id,true);toast('Done ✓')}}else if(i.done||colOf(i)!==k){setCol(id,k);toast('Moved to '+BCOL[k].n)}}
+ bSetOpen(k,true);if(k==='done'){if(!i.done){setDone(id,true);toast('Done ✓')}else render()}else if(i.done||colOf(i)!==k){setCol(id,k);toast('Moved to '+BCOL[k].n)}else render()}
 document.addEventListener('pointerup',()=>{if(bDrag.ghost)bEnd(true)});document.addEventListener('pointercancel',()=>{if(bDrag.ghost)bEnd(false)});
 // ---- note sheet: sub-tasks, column, done
 function openNote(id){const i=items.find(x=>x.id===id);if(!i)return;let d=$('#bSheet');
