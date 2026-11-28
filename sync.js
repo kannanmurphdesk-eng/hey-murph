@@ -55,11 +55,15 @@ async function upload(doc){const r=await dbx('https://content.dropboxapi.com/2/f
 // --- inbox: one-time data drops (e.g. day log entries added by the assistant)
 async function inbox(){for(const P of['/heymurph-inbox.json','/heymurph-inbox-v41.json','/heymurph-inbox-v42.json','/heymurph-inbox-v45.json'])await inbox1(P);await opsInbox()}
 // --- ops inbox: every file in /murph-ops is a list of operations from Murph, applied once then deleted
-async function opsInbox(){let r;try{r=await dbx('https://api.dropboxapi.com/2/files/list_folder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:'/murph-ops'})})}catch(e){return}if(!r.ok)return;
+// v90: /murph-ops2 is read only by v90+ (it may hold upd ops that older app versions would skip and then delete).
+async function opsInbox(){let n=0;for(const P of['/murph-ops','/murph-ops2'])n+=await opsDir(P);
+ if(n){H.updatedAt=Date.now();localStorage.setItem('heymurph.habits.v1',JSON.stringify(H));try{save()}catch(x){}try{render()}catch(x){}toast('Updated from Murph')}}
+async function opsDir(P){let r;try{r=await dbx('https://api.dropboxapi.com/2/files/list_folder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:P})})}catch(e){return 0}if(!r.ok)return 0;
  const ents=((await r.json()).entries||[]).filter(e=>e['.tag']==='file'&&/\.json$/.test(e.name)).sort((a,b)=>a.name<b.name?-1:1);let n=0;
+ if(P==='/murph-ops2'&&ents.length){try{stamp();const rm=await download();if(rm)applyDoc(C.mergeDoc(localDoc(),rm))}catch(x){return 0}} // pull first so upd ops find items made on other devices
  for(const e of ents){let d;try{d=await download(e.path_lower)}catch(x){continue}if(!d)continue;try{(d.ops||[]).forEach((o,i)=>applyOp(o,{file:e.name,i}));n++}catch(x){console.warn('op',x)}
   try{await dbx('https://api.dropboxapi.com/2/files/delete_v2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:e.path_lower})})}catch(x){}}
- if(n){H.updatedAt=Date.now();localStorage.setItem('heymurph.habits.v1',JSON.stringify(H));try{save()}catch(x){}try{render()}catch(x){}toast('Updated from Murph')}}
+ return n}
 window.HMApplyOp=(o,c)=>applyOp(o,c);
 // deterministic id for journal ops without an explicit id: 'op' + base36 FNV-1a(file#index)
 function opId(f,i){let h=0x811c9dc5;for(const ch of String(f)+'#'+i){h^=ch.charCodeAt(0);h=Math.imul(h,0x01000193)>>>0}return'op'+h.toString(36)+String(i).padStart(2,'0')}
@@ -71,7 +75,16 @@ function applyOp(o,ctx={}){const now=Date.now(),hab=()=>{const k=typeof o.habit=
  else if(o.op==='unlog'){const h=hab();if(h.log&&h.log[o.date])h.log[o.date]={del:1,ts:now}}
  else if(o.op==='tick'){const h=hab();h.ts=h.ts||{};h.days[o.date]=o.on===false?0:1;h.ts[o.date]=now}
  else if(o.op==='rename'){const h=hab();if(o.name)h.name=o.name}
- else if(o.op==='task'&&o.title&&typeof mk==='function'){const l=LN[o.list]?o.list:'focus';items.unshift(mk(o.title,l,o))}
+ else if(o.op==='task'&&o.title&&typeof mk==='function'){const l=LN[o.list]?o.list:'focus';
+  if(o.id&&(items.some(x=>x.id===o.id)||(S.tomb&&S.tomb.items&&S.tomb.items[o.id]!==undefined)))return;
+  const it=mk(o.title,l,o);if(o.id)it.id=String(o.id);if(typeof o.forder==='number')it.forder=o.forder;items.unshift(it)}
+ else if(o.op==='upd'&&o.id){const it=items.find(x=>x.id===o.id);if(!it)return; // v90: update an existing task; never deletes, never changes done
+  if(typeof o.title==='string'&&o.title.trim())it.title=o.title.trim();
+  if(o.list&&LN[o.list]){it.list=o.list;if(o.list!=='focus')it.top=false}
+  if(o.col&&typeof BCOL!=='undefined'&&BCOL[o.col]){it.col=o.col;const tg=BCOL[o.col].tag;it.tags=(it.tags||[]).filter(t=>!FTAGS.includes(t));if(tg)it.tags.push(tg)}
+  if('forder' in o){if(typeof o.forder==='number')it.forder=o.forder;else delete it.forder}
+  if(Array.isArray(o.addSubs)){const ss=subsOf(it),have=new Set(ss.map(x=>x.t.trim().toLowerCase()));for(const t of o.addSubs){const v=String(t||'').trim();if(v&&!have.has(v.toLowerCase())){ss.push({t:v,done:false});have.add(v.toLowerCase())}}it.subs=ss;delete it.subtasks}
+  it.updatedAt=now}
  else if(o.op==='journal'&&String(o.text||'').trim()&&typeof jnorm==='function'){const id=String(o.id||opId(ctx.file||'',ctx.i||0));
   if(!J.some(x=>x.id===id)&&!(S.tomb.journal&&S.tomb.journal[id]!==undefined)){J.push(jnorm({id,text:String(o.text).trim(),customer:o.customer||'',type:o.type||'',created:opCreated(o.date,now)}));jsave()}}
  else if(o.op==='taskdone'&&o.id){const it=items.find(x=>x.id===o.id);if(it){it.done=true;it.doneAt=now}}}

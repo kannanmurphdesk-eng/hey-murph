@@ -11,6 +11,8 @@ const BCOLS=[
 const BCK=BCOLS.map(c=>c.k),BCOL=Object.fromEntries(BCOLS.map(c=>[c.k,c]));
 const FT2COL={'Damage control':'dc','Preventive damage control':'pdc','Necessary task':'ns'};
 let bShowAllDone=false;
+// v90: Focus slots follow item.forder (set by Murph ops) when present, then P1 first, then oldest first.
+const fOrd=(a,b)=>((a.forder??99)-(b.forder??99))||(b.top-a.top)||(a.created-b.created);
 function colOf(i){if(BCK.includes(i.col))return i.col;const tg=i.tags||[];
  for(const c of BCOLS)if(c.tag&&tg.includes(c.tag))return c.k;
  if(i.important&&i.urgent)return'dc';if(i.important)return'pdc';
@@ -23,7 +25,7 @@ function setDone(id,on){const i=items.find(x=>x.id===id);if(!i||!!i.done===on)re
 function bNote(i,isDone){const ss=subsOf(i),k=isDone?'':colOf(i),od=!isDone&&isOver(i);
  return`<div class="bnote${isDone?' bdone':''}" data-id="${i.id}" style="--n:${isDone?'#e6e6e6':BCOL[k].c}"><span class="bh" aria-label="Drag to another column" title="Drag">⋮⋮</span><div class="bt" data-bt>${esc(i.title)}
  <div class="bm">${od?'<span class="bod">Overdue</span>':''}${i.due&&!isDone?`<span>📅 ${esc(i.due)}</span>`:''}${ss.length?`<span>☑ ${ss.filter(s=>s.done).length}/${ss.length}</span>`:''}${i.important&&!isDone?'<span>Important</span>':''}${i.urgent&&!isDone?'<span>Urgent</span>':''}${i.notes?'<span>📝</span>':''}</div></div></div>`}
-function renderBoard(){const el=$('#board');const F=openIn('focus').sort((a,b)=>b.top-a.top||a.created-b.created),p1=F.filter(x=>x.top).length;
+function renderBoard(){const el=$('#board');const F=openIn('focus').sort(fOrd),p1=F.filter(x=>x.top).length;
  let slots='';for(let n=0;n<CAP;n++){const f=F[n];const ty=f?focusType(f):'';
   slots+=f?`<div class="fslot" data-fid="${f.id}"><span class="fn">${n+1}</span><span class="ft">${esc(f.title)}${f.top?' <b class="p1">P1</b>':''}${ty?`<i class="fdot" style="--c:${FTYPEC[ty]}" title="${esc(ty)}"></i>`:''}</span></div>`
    :`<div class="fslot empty"><span class="fn">${n+1}</span><input class="fin" placeholder="Focus topic" enterkeyhint="done" aria-label="Focus slot ${n+1}"></div>`}

@@ -36,6 +36,7 @@ function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','
 // v87: Focus display/edit views; full task type names; type/status on add.
 // v88: Dashboard board (Focus 10 slots + kanban To do columns, drag between columns, sub-tasks) replaces the task screen; Travel gets its own tab.
 // v89: fonts like the Claude Business journal board (Permanent Marker headings, Kalam text), self-hosted in fonts/.
+// v90: Murph ops can update existing tasks (upd: title, list, col, forder, addSubs) and create with fixed ids; Focus slot order (forder).
 const STAGES=['Cold calls','Customer inquiry / Product pitch','Data sheet submission','Technical review','Quote submission','Purchase process','Negotiations','PO issuance','Delivery','Installation','Payment'];
 const stageIdx=s=>STAGES.indexOf(String(s||'').trim());
 const stageListOf=s=>{const i=stageIdx(s);return i<0?null:i<=7?'po':i<=9?'del':'pay'};
@@ -107,7 +108,7 @@ function render(){
  ${i.done?(typeof hasInsight==='function'?`<button class="mv ins${hasInsight(i.id)?' has':''}" data-a="insight">${hasInsight(i.id)?'💡':'💡 Insight'}</button>`:''):`<select class="mv" data-mv aria-label="Move to"><option value="">Move ▾</option>${VIS.filter(l=>l!==i.list&&LN[l]).map(l=>`<option value="${l}">→ ${LN[l]}</option>`).join('')}</select>`}</li>`).join('')||'<li class="empty">Nothing here. Clear skies.</li>';
 }
 const tagChip=t=>t?`<span class="tag" style="--c:${TC[t]||'#8f6bff'}">${esc(t)}</span>`:'';
-function renderTopics(){$('#list').innerHTML=openIn('focus').sort((a,b)=>b.top-a.top).map(topicRow).join('')||'<li class="empty">No topics yet.</li>'}
+function renderTopics(){$('#list').innerHTML=openIn('focus').sort(typeof fOrd==='function'?fOrd:(a,b)=>b.top-a.top).map(topicRow).join('')||'<li class="empty">No topics yet.</li>'}
 // menu-card rows: customer, principal (+ model if known), end user
 const mcKnown=v=>v&&!/^(tbd|\?)$/i.test(String(v).trim())?String(v).trim():'';
 const mcCust=i=>(i.title||'').split(' - ')[0].trim()||i.customer||'';
@@ -255,7 +256,7 @@ function nextQuote(){qi=(qi+1)%QUOTES.length;showQuote()}
 $('#quote').addEventListener('click',nextQuote);$('#quote').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();nextQuote()}});
 function greet(){const d=new Date(),h=d.getHours();$('#greet').textContent=(h<5?'Good night':h<12?'Good morning':h<17?'Good afternoon':'Good evening')+', sir';
  $('#dateLine').innerHTML=esc(d.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'}))+'<span class="tagl"> · One mind. One target.</span>'}
-const APPV='v89';$('#appVer').textContent=APPV;greet();showQuote();
+const APPV='v90';$('#appVer').textContent=APPV;greet();showQuote();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 render();
