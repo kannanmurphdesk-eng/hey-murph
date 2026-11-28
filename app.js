@@ -7,8 +7,8 @@ const LN={focus:'Focus',todo:'To do',cold:'Cold Storage',po:'PO funnel',del:'Del
 const fmon=m=>{if(!m)return'';const[y,mo]=m.split('-');return new Date(+y,+mo-1,1).toLocaleString('en-IN',{month:'short',year:'numeric'})};
 const dmon=d=>d?new Date(d.slice(0,7)+'-01T00:00').toLocaleString('en-US',{month:'short',year:'numeric'}):'',fcm=v=>v?'₹'+(+v).toLocaleString('en-IN',{maximumFractionDigits:2})+' L':'';
 let fview='po';
-const VIS=['focus','todo','cold'];
-let items=load(),view='focus',tview='focus',hview='habits',jview='journal',fedit=false;
+const VIS=['board','focus','todo','cold'];
+let items=load(),view='board',tview='focus',hview='habits',jview='journal',fedit=false;
 const SEG=v=>v==='customers'?'customers':(v==='habits'||v==='travel')?'habits':'tasks';
 const TSEG=['focus','todo','cold'],TSL={focus:'Focus',todo:'To do',cold:'Cold Storage'};
 const $=s=>document.querySelector(s);
@@ -22,7 +22,7 @@ function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';cl
 function canIn(l){if(CAPPED.includes(l)&&openIn(l).length>=CAP){toast(LN[l]+' is full (10). Move or finish something first.');return false}return true}
 const canFocus=()=>canIn('focus');
 const subsOf=o=>{const a=Array.isArray(o.subs)?o.subs:Array.isArray(o.subtasks)?o.subtasks:[];return a.map(s=>typeof s==='string'?{t:s,done:false}:{t:String(s.t||s.title||''),done:!!s.done}).filter(s=>s.t)};
-function mk(title,list,o={}){return{id:uid(),title:title.trim(),list,tags:(o.tags||[]).filter(t=>TAGS.includes(t)),due:o.due||'',customer:(o.customer||'').trim(),top:!!o.top&&list==='focus',done:!!o.done,created:Date.now(),doneAt:o.done?Date.now():null,...(subsOf(o).length?{subs:subsOf(o)}:{}),...(o.important?{important:true}:{}),...(o.urgent?{urgent:true}:{}),...(o.topic?{topic:String(o.topic)}:{}),...(o.cm?{cm:String(o.cm)}:{}),...(o.month?{month:String(o.month)}:{})}}
+function mk(title,list,o={}){return{id:uid(),title:title.trim(),list,tags:(o.tags||[]).filter(t=>TAGS.includes(t)),due:o.due||'',customer:(o.customer||'').trim(),top:!!o.top&&list==='focus',done:!!o.done,created:Date.now(),doneAt:o.done?Date.now():null,...(subsOf(o).length?{subs:subsOf(o)}:{}),...(o.important?{important:true}:{}),...(o.urgent?{urgent:true}:{}),...(o.topic?{topic:String(o.topic)}:{}),...(o.cm?{cm:String(o.cm)}:{}),...(o.month?{month:String(o.month)}:{}),...(o.col?{col:String(o.col)}:{})}}
 function add(title,list,extra={}){if(!title.trim())return false;if(!canIn(list))return false;const i=mk(title,list);if(list==='focus'){const ty=FTYPEMAP[extra.taskType]||extra.taskType;if(FTYPE.includes(ty))i.taskType=ty;if(FSTAT.includes(extra.status)){i.status=extra.status;if(i.status==='Done'){i.done=true;i.doneAt=Date.now()}}}items.push(i);save();render();return true}
 function move(id,to){const i=items.find(x=>x.id===id);if(i&&i.list==='focus'&&!i.done&&to!=='focus')return render();if(!to||to===i.list||!canIn(to))return render();i.list=to;if(to!=='focus')i.top=false;save();render()}
 function toggleDone(id){const i=items.find(x=>x.id===id);if(i.done&&!canIn(i.list))return;i.done=!i.done;i.doneAt=i.done?Date.now():null;if(i.done)i.top=false;if(i.list==='focus')i.status=i.done?'Done':'Yet to start';save();render()}
@@ -34,6 +34,7 @@ function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','
 // v85: Focus type/status dropdowns; Customers (Customer Universe) tab restored.
 // v86: Travel tab restored (Habits › Travel), as before v84.
 // v87: Focus display/edit views; full task type names; type/status on add.
+// v88: Dashboard board (Focus 10 slots + kanban To do columns, drag between columns, sub-tasks) replaces the task screen; Travel gets its own tab.
 const STAGES=['Cold calls','Customer inquiry / Product pitch','Data sheet submission','Technical review','Quote submission','Purchase process','Negotiations','PO issuance','Delivery','Installation','Payment'];
 const stageIdx=s=>STAGES.indexOf(String(s||'').trim());
 const stageListOf=s=>{const i=stageIdx(s);return i<0?null:i<=7?'po':i<=9?'del':'pay'};
@@ -76,14 +77,14 @@ const todoRank=i=>(isOver(i)?0:10)+(i.important&&i.urgent?0:i.important?1:i.urge
 const todoSort=(a,b)=>todoRank(a)-todoRank(b)||(a.due||'9999').localeCompare(b.due||'9999')||a.created-b.created;
 function render(){
  legacyMove();v65mig();v73merge();v79drop();if(typeof fmigrate==='function')fmigrate();
- if(!VIS.includes(view)&&view!=='habits'&&view!=='travel'&&view!=='customers')view='focus';
+ if(!VIS.includes(view)&&view!=='habits'&&view!=='travel'&&view!=='customers')view='board';
  const flv=false;
  const sg=SEG(view);if(sg==='tasks')tview=view;else if(sg==='habits')hview=view;
- const hv=sg!=='tasks';
- $('#home').hidden=true;$('#journal').hidden=true;$('#biz').hidden=true;$('#flow').hidden=true;
+ const hv=sg!=='tasks'||view==='board';
+ $('#home').hidden=true;$('#board').hidden=view!=='board';document.body.classList.toggle('boardv',view==='board');$('#journal').hidden=true;$('#biz').hidden=true;$('#flow').hidden=true;
  $('#habits').hidden=view!=='habits';$('#travel').hidden=view!=='travel';if(view==='travel'&&typeof renderTravel==='function')renderTravel();['#filters','#count','#list'].forEach(q=>$(q).hidden=hv);if(view==='habits')renderHabits();
- const fv=CAPPED.includes(view);document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===(sg==='habits'?'habits':view)));
- const sb=$('#sub');sb.hidden=sg!=='habits';sb.classList.toggle('two',sg==='habits');
+ const fv=CAPPED.includes(view);document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===(view==='travel'?'travel':sg==='habits'?'habits':(view==='focus'||view==='todo')?'board':view)));
+ const sb=$('#sub');sb.hidden=true;sb.classList.toggle('two',sg==='habits');
  sb.innerHTML=sg==='habits'?[['habits','🔥 Habits'],['travel','🧳 Travel']].map(([k,n])=>`<button data-s="${k}" class="${view===k?'on':''}">${n}</button>`).join(''):'';
  const so=sb.querySelector('.on');if(so&&(so.offsetLeft<sb.scrollLeft||so.offsetLeft+so.offsetWidth>sb.scrollLeft+sb.clientWidth))sb.scrollLeft=so.offsetLeft-12;
  const tf=$('#tagFilter').value;
@@ -94,15 +95,15 @@ function render(){
  if(view==='focus')$('#count').innerHTML=`${f}/${CAP} topics<button type="button" id="fMode" class="fmode">${fedit?'Done':'Edit'}</button>`;
  else $('#count').textContent=view==='todo'?`${L.length} to do${L.filter(isOver).length?' · '+L.filter(isOver).length+' overdue':''}`:fv?`${openIn(view).length}/${CAP} open`:flv?`${LN[view]} · ${L.length} open`:`${L.length} item(s)`;
  $('#quote').style.display='none';
- $('#add').style.display=(VIS.includes(view)&&(view!=='focus'||fedit))?'flex':'none';
+ $('#add').style.display=(VIS.includes(view)&&view!=='board'&&(view!=='focus'||fedit))?'flex':'none';
  $('#add').classList.toggle('addf-on',view==='focus'&&fedit);document.body.classList.toggle('addf-pad',view==='focus'&&fedit);
  const af=$('#addFocus');if(af)af.hidden=!(view==='focus'&&fedit);
  $('#addInput').placeholder='Quick add to '+(LN[view]||'list')+'…';
  $('#filters').hidden=true;
- if(view==='focus'){renderTopics();return}if(view==='todo'){renderTodo();return}
+ if(view==='board'){if(typeof renderBoard==='function')renderBoard();return}if(view==='focus'){renderTopics();return}if(view==='todo'){renderTodo();return}
  let pm=null;$('#list').innerHTML=L.map(i=>`${view==='po'&&(i.due||'').slice(0,7)!==pm?(pm=(i.due||'').slice(0,7),`<li class="mhd">${pm?dmon(i.due):'No date'} · ₹${+L.filter(x=>(x.due||'').slice(0,7)===pm).reduce((a,x)=>a+(+x.cm||0),0).toLocaleString('en-IN',{maximumFractionDigits:2})}L</li>`):''}<li class="${i.top?'top':''}" data-id="${i.id}" style="--stripe:${i.tags[0]?TC[i.tags[0]]:i.top?'#f5c96a':'#8f6bff'}"><button class="chk${i.done?' on':''}" data-a="done" aria-label="${i.done?'Undo':'Done'}">${i.done?'✓':''}</button>
  <div class="body" data-a="edit"><div class="t">${esc(i.title)}${i.done&&typeof hasInsight==='function'&&hasInsight(i.id)?' <span class="insm" title="Has insight">💡</span>':''}</div><div class="m">${i.tags.map(t=>`<span class="tag" style="--c:${TC[t]||'#8f6bff'}">${esc(t)}</span>`).join('')}${i.list==='po'&&(i.cm||i.month)?`<span class="fpo">${[fcm(i.cm),fmon(i.month)].filter(Boolean).join(' · ')}</span> `:''}${i.subs&&i.subs.length?`☑ ${i.subs.filter(s=>s.done).length}/${i.subs.length} `:''}${i.notes?'📝 ':''}${i.jid?'📓 ':''}${i.list==='po'?(i.due?`<span class="fpo">Expected: ${dmon(i.due)}</span>`:''):i.due?`<span class="${isOver(i)?'od':''}">📅 ${i.due}${isOver(i)?' · overdue':''}</span>`:''}${view==='done'?' · '+(LN[i.list]||''):''}</div>${FLOWV.includes(i.list)?stageRibbon(i,true):''}</div>
- ${i.done?(typeof hasInsight==='function'?`<button class="mv ins${hasInsight(i.id)?' has':''}" data-a="insight">${hasInsight(i.id)?'💡':'💡 Insight'}</button>`:''):`<select class="mv" data-mv aria-label="Move to"><option value="">Move ▾</option>${VIS.filter(l=>l!==i.list).map(l=>`<option value="${l}">→ ${LN[l]}</option>`).join('')}</select>`}</li>`).join('')||'<li class="empty">Nothing here. Clear skies.</li>';
+ ${i.done?(typeof hasInsight==='function'?`<button class="mv ins${hasInsight(i.id)?' has':''}" data-a="insight">${hasInsight(i.id)?'💡':'💡 Insight'}</button>`:''):`<select class="mv" data-mv aria-label="Move to"><option value="">Move ▾</option>${VIS.filter(l=>l!==i.list&&LN[l]).map(l=>`<option value="${l}">→ ${LN[l]}</option>`).join('')}</select>`}</li>`).join('')||'<li class="empty">Nothing here. Clear skies.</li>';
 }
 const tagChip=t=>t?`<span class="tag" style="--c:${TC[t]||'#8f6bff'}">${esc(t)}</span>`:'';
 function renderTopics(){$('#list').innerHTML=openIn('focus').sort((a,b)=>b.top-a.top).map(topicRow).join('')||'<li class="empty">No topics yet.</li>'}
@@ -135,7 +136,7 @@ function renderTodo(){const L=openIn('todo').sort(todoSort);$('#list').innerHTML
 $('#list').addEventListener('click',e=>{if(e.target.closest('[data-ff]')){e.stopPropagation();return}const a=e.target.closest('[data-a]');if(!a)return;const id=a.dataset.tid||a.closest('li').dataset.id;
  if(a.dataset.a==='po'){return}if(a.dataset.a==='done')toggleDone(id);else if(a.dataset.a==='move')move(id);else if(a.dataset.a==='insight')openInsight(id);else openEdit(id)});
 $('#list').addEventListener('change',e=>{const s=e.target.closest('[data-mv]');if(s){move(s.closest('li').dataset.id,s.value);return}const f=e.target.closest('[data-ff]'),row=e.target.closest('[data-id]');if(f&&row){const p={};p[f.dataset.ff]=f.value;patchFocus(row.dataset.id,p)}});
-$('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){view=b.dataset.v==='habits'?hview:b.dataset.v;render();scrollTo(0,0)}});
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){view=b.dataset.v;render();scrollTo(0,0)}});
 $('#sub').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b){view=b.dataset.s;render()}});
 $('#tagFilter').onchange=render;
 $('#tagFilter').innerHTML+=TAGS.map(t=>`<option>${t}</option>`).join('');
@@ -186,7 +187,7 @@ function drawSubs(){$('#eSubs').innerHTML=esubs.map((s,k)=>`<div class="fsub"><i
 (function(){const f=$('#editForm'),n=f.notes.closest('label');const po=document.createElement('div');po.id='ePo';po.className='fpog';po.innerHTML='<label>Expected CM (₹ lakh)<input name="cm" type="number" step="0.01" min="0" inputmode="decimal" placeholder="e.g. 2.5"></label><label>Expected month<input name="month" type="month"></label>';
  const sb=document.createElement('div');sb.id='eSubBox';sb.innerHTML='<div class="fsl">Sub-tasks</div><div id="eSubs"></div><div class="fsadd"><input id="eSubIn" placeholder="Add sub-task…"><button type="button" id="eSubBtn">+</button></div>';
  const td=document.createElement('div');td.id='eTodo';td.className='etd';td.innerHTML='<label class="row"><input type="checkbox" name="imp"> Important</label><label class="row"><input type="checkbox" name="urg"> Urgent</label>';
- const ls=document.createElement('label');ls.id='eListL';ls.innerHTML='List<select name="list">'+VIS.map(l=>`<option value="${l}">${LN[l]}</option>`).join('')+'</select>';
+ const ls=document.createElement('label');ls.id='eListL';ls.innerHTML='List<select name="list">'+VIS.filter(l=>LN[l]).map(l=>`<option value="${l}">${LN[l]}</option>`).join('')+'</select>';
  f.title.closest('label').after(ls);ls.after(po);po.after(td);n.before(sb);
  const addS=()=>{const v=$('#eSubIn').value.trim();if(!v)return;esubs.push({t:v,done:false});$('#eSubIn').value='';drawSubs()};
  $('#eSubBtn').onclick=addS;$('#eSubIn').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addS()}};
@@ -253,7 +254,7 @@ function nextQuote(){qi=(qi+1)%QUOTES.length;showQuote()}
 $('#quote').addEventListener('click',nextQuote);$('#quote').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();nextQuote()}});
 function greet(){const d=new Date(),h=d.getHours();$('#greet').textContent=(h<5?'Good night':h<12?'Good morning':h<17?'Good afternoon':'Good evening')+', sir';
  $('#dateLine').innerHTML=esc(d.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'}))+'<span class="tagl"> · One mind. One target.</span>'}
-const APPV='v87';$('#appVer').textContent=APPV;greet();showQuote();
+const APPV='v88';$('#appVer').textContent=APPV;greet();showQuote();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 render();
