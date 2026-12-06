@@ -2,7 +2,8 @@
 // ===== v98: The whole app is a book (linear pages). Only Customer Universe keeps the old screen. =====
 // v97 introduced Day / Month / task-type / Cold Storage pages.
 // UI over existing data (items, habits day log, journal, meta.importantDates).
-// New day-page fields are additive in meta.book.d[key] (key = YYYY-MM-DD or YYYY-MM): {calls:[{t,done}], notes, tmr, ev:[{tm,t}], goals:[{t,done}], updatedAt}.
+// v99: Day page Top 3 priorities are three free write-in lines per day (meta.book.d[date].pri), not auto-filled from the Focus List.
+// New day-page fields are additive in meta.book.d[key] (key = YYYY-MM-DD or YYYY-MM): {calls:[{t,done}], notes, tmr, ev:[{tm,t}], goals:[{t,done}], pri:[{t,done}×3], updatedAt}.
 if(!TAGS.includes('thankless')){TAGS.push('thankless');TC.thankless='#a98bf0'}
 const BKT=[
  {k:'DC',n:'Damage Control',c:'coral',tc:'#ff9d9d',tag:'damage control',ft:'Damage control',d:'Fire now: a customer or order is at risk.'},
@@ -30,6 +31,10 @@ const bOpen=()=>items.filter(i=>!i.done&&!i.deleted);
 const bFocusOrder=(a,b)=>((a.forder??99)-(b.forder??99))||((b.top?1:0)-(a.top?1:0))||((a.created||0)-(b.created||0));
 function bTypeOf(i,t){if(t.k==='OD')return(i.tags||[]).includes('overdue')||isOver(i);if((i.tags||[]).includes(t.tag))return true;return!!(t.ft&&i.list==='focus'&&typeof focusType==='function'&&focusType(i)===t.ft)}
 const bLN={focus:'Focus',todo:'To do',cold:'Cold'};
+
+function bPri(D){return[0,1,2].map(k=>{const e=(bGet(D).pri||[])[k];return e&&typeof e==='object'?{t:e.t||'',done:!!e.done}:{t:'',done:false}})}
+function bPriPut(D,k,ch){bPut(D,x=>{const p=bPri(D).map(e=>({t:e.t,done:e.done}));Object.assign(p[k],ch);x.pri=p})}
+let bkPriPick=null;
 // ---------- small builders ----------
 const bCard=(cls,title,body,g)=>`<div class="b-card ${cls}${g?' g':''}"><h3>${title}</h3><div class="b-body">${body}</div></div>`;
 const bCb=(on,attr)=>`<button type="button" class="b-cb${on?' ck':''}" ${attr} aria-label="${on?'Undo':'Done'}"></button>`;
@@ -47,8 +52,11 @@ function bDay(D){const t=today(),lg=bLog(D),dd=bGet(D),h=bLogH();
  (dd.ev||[]).forEach((x,k)=>{ev+=`<div class="b-ev"><time>${esc(x.tm||'•')}</time><span class="t">${esc(x.t)}</span><button type="button" class="b-x" data-bevx="${k}" aria-label="Remove">×</button></div>`});
  const due=items.filter(x=>x.list!=='focus'&&x.due===D&&!x.deleted&&!FLOWV.includes(x.list));
  const events=bCard('sky','Today’s events <em>Hey Murph calendar</em>',(ev||'<div class="b-empty">No events.</div>')+bAddLn('ev','+ add event, e.g. 10:00 Call NITC'));
- const foc=bOpen().filter(x=>x.list==='focus').sort(bFocusOrder).slice(0,3);
- const top=bCard('salmon','Top 3 priorities <em>Focus List</em>',foc.map(x=>bItem(x,x.top?'<span class="b-tag red">P1</span>':'')).join('')+bBlank(3-foc.length),true);
+ const pri=bPri(D),phs=['first priority — write anything','second priority — write anything','third priority — write anything'];
+ const openPick=bOpen().filter(x=>!FLOWV.includes(x.list)).sort((a,b)=>((a.due&&a.due<D)?0:1)-((b.due&&b.due<D)?0:1)||(a.due||'9').localeCompare(b.due||'9')||(a.title||'').localeCompare(b.title||''));
+ const topLines=pri.map((p,k)=>{const menu=bkPriPick===k?`<div class="b-pri-menu" role="listbox">${openPick.length?openPick.slice(0,24).map(i=>`<button type="button" class="b-pri-opt" data-bpickset="${k}" data-bpickid="${i.id}">${esc(i.title)}</button>`).join(''):'<div class="b-mut">No open tasks to pick.</div>'}</div>`:'';
+  return`<div class="b-ln b-pri${p.done?' dn':''}"><span class="b-fn">${k+1}</span>${bCb(p.done,`data-bpri="${k}"`)}<input class="b-add" data-bprit="${k}" value="${esc(p.t)}" placeholder="${phs[k]}" maxlength="200" enterkeyhint="done" aria-label="Priority ${k+1}"><button type="button" class="b-pri-btn${bkPriPick===k?' on':''}" data-bpick="${k}" title="Pick from tasks" aria-label="Pick from tasks">▾</button>${p.t?`<button type="button" class="b-x" data-bprix="${k}" aria-label="Clear">×</button>`:''}${menu}</div>`}).join('');
+ const top=bCard('salmon'+(bkPriPick!==null?' pri-open':''),'Top 3 priorities <em>write anything · or pick from tasks</em>',topLines,true);
  const todayL=bCard('sage','Today’s tasks',due.sort((a,b)=>(a.done-b.done)||(a.created-b.created)).map(x=>bItem(x)).join('')+bAddLn('task','+ add task for this day'),true);
  const pen=items.filter(x=>!x.done&&!x.deleted&&x.due&&x.due<D&&x.list!=='focus'&&!FLOWV.includes(x.list)).sort((a,b)=>a.due.localeCompare(b.due));
  const days=d=>Math.round((new Date(D+'T12:00')-new Date(d+'T12:00'))/864e5);
@@ -225,6 +233,7 @@ function bkOpenBook(sec,key){bkRib=false;bs={sec,key,side:'L'};view='book';rende
 // ---------- events ----------
 const bk=$('#book');
 bk.addEventListener('click',e=>{const q=s=>e.target.closest(s),D=bs.key;let b;
+ if(bkPriPick!==null&&!q('.b-pri-menu')&&!q('[data-bpick]')){bkPriPick=null;if(!q('[data-bpri],[data-bprix],[data-bpickset]'))return bRedraw()}
  if(b=q('[data-bkrib]')){bkRib=!bkRib;return bRedraw()}
  if(bkRib&&!q('.b-tabs')&&!q('.b-goto-pop')){bkRib=false;bRedraw();return}
  if(b=q('[data-bnav]'))return bNav(+b.dataset.bnav);
@@ -245,6 +254,10 @@ bk.addEventListener('click',e=>{const q=s=>e.target.closest(s),D=bs.key;let b;
  if(b=q('[data-bcallx]')){const k=+b.dataset.bcallx;bPut(D,x=>{(x.calls||[]).splice(k,1)});return bRedraw()}
  if(b=q('[data-bgoal]')){const k=+b.dataset.bgoal;bPut(D,x=>{x.goals=x.goals||[];if(x.goals[k])x.goals[k].done=!x.goals[k].done});return bRedraw()}
  if(b=q('[data-bgoalx]')){const k=+b.dataset.bgoalx;bPut(D,x=>{(x.goals||[]).splice(k,1)});return bRedraw()}
+ if(b=q('[data-bpri]')){const k=+b.dataset.bpri;bkPriPick=null;bPriPut(D,k,{done:!bPri(D)[k].done});return bRedraw()}
+ if(b=q('[data-bprix]')){const k=+b.dataset.bprix;bkPriPick=null;bPriPut(D,k,{t:'',done:false});return bRedraw()}
+ if(b=q('[data-bpick]')){const k=+b.dataset.bpick;bkPriPick=bkPriPick===k?null:k;return bRedraw()}
+ if(b=q('[data-bpickset]')){const k=+b.dataset.bpickset,i=items.find(x=>x.id===b.dataset.bpickid);bkPriPick=null;if(i)bPriPut(D,k,{t:i.title,done:false});return bRedraw()}
  if(b=q('[data-bevx]')){const k=+b.dataset.bevx;bPut(D,x=>{(x.ev||[]).splice(k,1)});return bRedraw()}
  if(b=q('[data-bdl]'))return bSetLog(+b.dataset.bh,{type:b.dataset.bdl});
  if(b=q('[data-bhab]')){const h=H.habits[+b.dataset.bhab];h.days=h.days||{};h.ts=h.ts||{};h.days[D]=h.days[D]?0:1;h.ts[D]=Date.now();H.updatedAt=Date.now();hsave();return bRedraw()}
@@ -264,7 +277,7 @@ bk.addEventListener('change',e=>{const g=e.target.closest('[data-bgoto]');if(g){
  const idr=e.target.closest('[data-bkid]');if(idr&&typeof idSlots==='function'){const k=+idr.dataset.bkid,sl=idSlots(),row=idr.closest('.b-id');sl[k]={date:row.querySelector('.b-iddate').value,text:row.querySelector('.b-idtext').value.trim()};idSave(sl);return}
  const hb=e.target.closest('[data-bkhab]');if(hb){const h=H.habits[+hb.dataset.bkhab],v=hb.value.trim();if(h&&v&&v!==h.name){h.name=v;H.updatedAt=Date.now();hsave();toast('Habit renamed')}return}
  const c=e.target.closest('[data-bcust]');if(c){const v=c.value.trim(),cur=bLog(bs.key);if((cur&&cur.place||'')!==v){c.blur();bSetLog(+c.dataset.bcust,{place:v})}}});
-bk.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const a=e.target.closest('[data-badd]'),c=e.target.closest('[data-bcust],[data-bkid],[data-bkhab]');if(c){e.preventDefault();c.blur();return}if(!a)return;e.preventDefault();
+bk.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const a=e.target.closest('[data-badd]'),c=e.target.closest('[data-bcust],[data-bkid],[data-bkhab],[data-bprit]');if(c){e.preventDefault();c.blur();return}if(!a)return;e.preventDefault();
  const v=a.value.trim(),D=bs.key,kind=a.dataset.badd;if(!v)return;a.value='';a.blur();
  if(kind==='task'){if(add(v,'todo')){const i=items[items.length-1];i.due=D;save()}}
  else if(kind==='todo'){const sel=a.parentNode.querySelector('.b-tsel'),tg=sel&&sel.value;if(add(v,'todo')&&tg){const i=items[items.length-1];if(!i.tags.includes(tg))i.tags.push(tg);save()}}
@@ -276,12 +289,14 @@ bk.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const a=e.target.clo
  else if(kind==='ev'){const m=v.match(/^(\d{1,2}[:.]\d{2})\s*(.*)$/);bPut(D,x=>{(x.ev=x.ev||[]).push(m?{tm:m[1].replace('.',':'),t:m[2]||v}:{tm:'',t:v});x.ev.sort((p,q)=>(p.tm||'99').localeCompare(q.tm||'99'))})}
  bRedraw()});
 let bNoteT=null;
-bk.addEventListener('input',e=>{const n=e.target.closest('[data-bnote]');if(!n)return;const f=n.dataset.bnote,v=n.value,D=bs.key;clearTimeout(bNoteT);bNoteT=setTimeout(()=>bPut(D,x=>{x[f]=v}),700)});
+bk.addEventListener('input',e=>{const n=e.target.closest('[data-bnote]');if(n){const f=n.dataset.bnote,v=n.value,D=bs.key;clearTimeout(bNoteT);bNoteT=setTimeout(()=>bPut(D,x=>{x[f]=v}),700);return}
+ const p=e.target.closest('[data-bprit]');if(!p)return;const k=+p.dataset.bprit,v=p.value,D=bs.key;clearTimeout(bNoteT);bNoteT=setTimeout(()=>bPriPut(D,k,{t:v}),700)});
 bk.addEventListener('focusout',e=>{const n=e.target.closest('[data-bnote]');if(n){clearTimeout(bNoteT);const f=n.dataset.bnote,v=n.value,D=bs.key;if((bGet(D)[f]||'')!==v)bPut(D,x=>{x[f]=v})}
+ const p=e.target.closest('[data-bprit]');if(p){clearTimeout(bNoteT);const k=+p.dataset.bprit,v=p.value,D=bs.key;if(((bPri(D)[k]||{}).t||'')!==v)bPriPut(D,k,{t:v})}
  setTimeout(()=>{if(bPend&&view==='book'&&!(document.activeElement&&bk.contains(document.activeElement)&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)))renderBook(true)},50)});
 // swipe that follows the finger (phone): the page rotates with the drag, then completes or springs back
 let bTX=null;
-bk.addEventListener('touchstart',e=>{if(e.touches.length!==1||bkBusy){bTX=null;return}const t=e.touches[0];bTX={x:t.clientX,y:t.clientY,ts:performance.now(),f:/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||!!e.target.closest('.b-tabs,.b-goto-pop'),dir:0,p:null}},{passive:true});
+bk.addEventListener('touchstart',e=>{if(e.touches.length!==1||bkBusy){bTX=null;return}const t=e.touches[0];bTX={x:t.clientX,y:t.clientY,ts:performance.now(),f:/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||!!e.target.closest('.b-tabs,.b-goto-pop,.b-pri-menu'),dir:0,p:null}},{passive:true});
 bk.addEventListener('touchmove',e=>{if(!bTX||bTX.f)return;const t=e.touches[0],dx=t.clientX-bTX.x,dy=t.clientY-bTX.y;
  if(!bTX.dir){if(Math.abs(dx)<10&&Math.abs(dy)<10)return;if(Math.abs(dy)>Math.abs(dx)){bTX.f=true;return}bTX.dir=dx<0?1:-1;bTX.p=bSpread()?bk.querySelector(dx<0?'.b-R':'.b-L'):bk.querySelector('.b-pg:not(.b-hide)');if(bTX.p){bTX.p.style.willChange='transform';bTX.p.style.transition='none';bTX.p.style.transformOrigin=bTX.dir>0?'left center':'right center';bTX.p.style.zIndex=6}}
  if(!bTX.p)return;const w=bTX.p.offsetWidth||400;bTX.dx=dx;

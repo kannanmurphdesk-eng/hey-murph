@@ -237,3 +237,16 @@ html:has(body.bookv){background:#fff}
 #book.b-phone .b-tabs.r .b-tab{width:106px;font-size:11.5px}
 #book.b-phone .b-tabs.r .b-tab.on{width:118px}
 .b-goto-pop{right:136px;white-space:nowrap;display:flex;align-items:center}#book.b-phone .b-goto-pop{right:124px;font-size:12px}
+
+/* v99: Day page Top 3 are free write-in lines */
+.b-pri{position:relative}
+.b-pri-btn{flex:none;width:22px;height:22px;border-radius:6px;border:1.2px solid rgba(120,60,60,.25);background:rgba(255,255,255,.55);color:#7a4a4a;font:700 13px/1 var(--ui);cursor:pointer;padding:0}
+.b-pri-btn.on,.b-pri-btn:hover{background:#fff;border-color:rgba(120,60,60,.5)}
+.b-pri-menu{position:absolute;left:28px;right:0;top:100%;z-index:25;max-height:220px;overflow:auto;background:#fffdf8;border:1.5px solid rgba(120,60,60,.22);border-radius:12px;box-shadow:0 8px 22px rgba(40,20,20,.16);padding:4px}
+.b-pri-opt{display:block;width:100%;text-align:left;border:0;background:none;font:400 15px/1.35 Kalam;color:var(--ink);padding:6px 10px;border-radius:8px;cursor:pointer}
+.b-pri-opt:hover{background:#ffe8e0}
+#book.b-phone .b-pri-menu{left:8px;max-height:180px}
+#book.b-phone .b-pri-opt{font-size:14px}
+
+.b-card.pri-open{z-index:8}
+.b-card.pri-open .b-body{overflow:visible}

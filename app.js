@@ -42,6 +42,7 @@ function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','
 // v93: reversed: Calendar tab shows the month grid only (list view and toggle removed).
 // v94: light theme; calendar grid filled by travel type (Out station blue, Local green, softer Office/WO/Holiday/Leave) with a legend.
 // v95: Dashboard mini month uses the same travel-type fills.
+// v99: Day page Top 3 priorities are three free write-in lines stored per day in meta.book (not auto-filled from the Focus List).
 // v98: the whole app is a book of linear pages (Day, Focus List, Tasks, task types, Cold Storage, Calendar, Settings); bookmarks hidden until 🔖; Go to date; smooth page turns. Only Customer Universe keeps the old screen.
 // v97: Journal book: opens on today's Day page (spread on desktop, one page at a time on phone, page-turn); Month, task-type and Cold Storage pages; day-page fields in meta.book (additive). Focus List, Calendar, Customers, Habits unchanged.
 // v96: board type groups are dropdowns, collapsed until tapped; open/closed remembered in localStorage only.
@@ -267,7 +268,7 @@ function nextQuote(){qi=(qi+1)%QUOTES.length;showQuote()}
 $('#quote').addEventListener('click',nextQuote);$('#quote').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();nextQuote()}});
 function greet(){const d=new Date(),h=d.getHours();$('#greet').textContent=(h<5?'Good night':h<12?'Good morning':h<17?'Good afternoon':'Good evening')+', sir';
  $('#dateLine').innerHTML=esc(d.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'}))+'<span class="tagl"> · One mind. One target.</span>'}
-const APPV='v98';$('#appVer').textContent=APPV;greet();showQuote();
+const APPV='v99';$('#appVer').textContent=APPV;greet();showQuote();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 render();
