@@ -52,3 +52,7 @@ test('v91: meta.importantDates keeps its newest copy whichever meta wins',()=>{
  let m=C.mergeMeta({lastReviewAt:1,updatedAt:100,importantDates:idA},{lastReviewAt:2,updatedAt:60,importantDates:idB});assert.equal(m.lastReviewAt,1);assert.equal(m.importantDates.slots[0].text,'B');
  m=C.mergeMeta({updatedAt:10},{updatedAt:5,importantDates:idA});assert.equal(m.importantDates.slots[0].text,'A');
  const d=C.mergeDoc({items:[],meta:{updatedAt:100}},{items:[],meta:{updatedAt:100,importantDates:idA}});assert.equal(d.meta.importantDates.text,undefined);assert.ok(!C.sameDoc({items:[],meta:{updatedAt:100}},d))});
+test('v97 meta.book merges per key, newest wins, keeps both sides',()=>{const L={lastReviewAt:5,updatedAt:50,book:{d:{'2026-12-07':{notes:'L',updatedAt:40},'2026-12':{goals:[{t:'g'}],updatedAt:30}},updatedAt:40}};
+ const R={lastReviewAt:9,updatedAt:60,book:{d:{'2026-12-07':{notes:'R old',updatedAt:20},'2026-12-08':{tmr:'x',updatedAt:55}},updatedAt:55}};
+ const m=C.mergeMeta(L,R);assert.equal(m.lastReviewAt,9);assert.equal(m.book.d['2026-12-07'].notes,'L');assert.ok(m.book.d['2026-12']);assert.ok(m.book.d['2026-12-08']);
+ assert.equal(C.mergeMeta({updatedAt:1},R).book.d['2026-12-08'].tmr,'x');assert.ok(!C.mergeMeta({updatedAt:1},{updatedAt:2}).book)});
