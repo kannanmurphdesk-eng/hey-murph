@@ -229,3 +229,11 @@ html:has(body.bookv){background:#fff}
 #book.b-phone .b-mg button{font-size:10px!important;height:17px;line-height:17px!important}
 #book.b-phone .b-hd .b-date{white-space:normal}
 #book.b-phone .b-iddate{width:118px}
+/* v98.1: bookmarks show full horizontal labels when revealed */
+.b-tabs.r{width:128px;align-items:flex-end;padding-left:0}
+.b-tabs.r .b-tab,.b-tabs.r .b-tab.wide,#book.b-phone .b-tabs.r .b-tab{writing-mode:horizontal-tb;flex:1 1 0;max-height:44px;min-height:24px;width:112px;border-radius:12px 0 0 12px;border:1.5px solid rgba(0,0,0,.14);border-right:0;box-shadow:-2px 2px 5px rgba(0,0,0,.12);justify-content:flex-start;padding:0 10px;font-size:12.5px;letter-spacing:.2px}
+.b-tabs.r .b-tab.on,#book.b-phone .b-tabs.r .b-tab.on{width:126px;margin-left:0;font-size:12.5px}
+#book.b-phone .b-tabs.r{width:120px}
+#book.b-phone .b-tabs.r .b-tab{width:106px;font-size:11.5px}
+#book.b-phone .b-tabs.r .b-tab.on{width:118px}
+.b-goto-pop{right:136px;white-space:nowrap;display:flex;align-items:center}#book.b-phone .b-goto-pop{right:124px;font-size:12px}
