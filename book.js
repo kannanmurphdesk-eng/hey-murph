@@ -2,8 +2,8 @@
 // ===== v98: The whole app is a book (linear pages). Only Customer Universe keeps the old screen. =====
 // v97 introduced Day / Month / task-type / Cold Storage pages.
 // UI over existing data (items, habits day log, journal, meta.importantDates).
-// v99: Day page Top 3 priorities are three free write-in lines per day (meta.book.d[date].pri), not auto-filled from the Focus List.
-// New day-page fields are additive in meta.book.d[key] (key = YYYY-MM-DD or YYYY-MM): {calls:[{t,done}], notes, tmr, ev:[{tm,t}], goals:[{t,done}], pri:[{t,done}×3], updatedAt}.
+// v99: Day page boxes have free write-in lines stored per day in meta.book (Top 3, today's/pending extras, calls, events, notes). Auto-filled tasks and calendar events still show above the write-ins. Top 3 is not auto-filled from the Focus List.
+// New day-page fields are additive in meta.book.d[key] (key = YYYY-MM-DD or YYYY-MM): {calls:[{t,done}], notes, tmr, ev:[{tm,t,done}], goals:[{t,done}], pri:[{t,done}×3], tdy:[{t,done}], pend:[{t,done}], updatedAt}.
 if(!TAGS.includes('thankless')){TAGS.push('thankless');TC.thankless='#a98bf0'}
 const BKT=[
  {k:'DC',n:'Damage Control',c:'coral',tc:'#ff9d9d',tag:'damage control',ft:'Damage control',d:'Fire now: a customer or order is at risk.'},
@@ -35,6 +35,10 @@ const bLN={focus:'Focus',todo:'To do',cold:'Cold'};
 function bPri(D){return[0,1,2].map(k=>{const e=(bGet(D).pri||[])[k];return e&&typeof e==='object'?{t:e.t||'',done:!!e.done}:{t:'',done:false}})}
 function bPriPut(D,k,ch){bPut(D,x=>{const p=bPri(D).map(e=>({t:e.t,done:e.done}));Object.assign(p[k],ch);x.pri=p})}
 let bkPriPick=null;
+const bList=a=>(a||[]).filter(e=>e&&typeof e==='object').map(e=>({t:e.t||'',done:!!e.done,...(e.tm!=null?{tm:e.tm||''}:{})}));
+function bListPut(D,key,k,ch){bPut(D,x=>{const a=bList(x[key]);if(!a[k])return;Object.assign(a[k],ch);x[key]=a})}
+function bFreeLn(key,k,e,extra=''){return`<div class="b-ln${e.done?' dn':''}">${bCb(e.done,`data-bfree="${key}" data-bi="${k}"`)}<input class="b-add" data-bfreet="${key}" data-bi="${k}" value="${esc(e.t)}" maxlength="200" enterkeyhint="done" aria-label="Line ${k+1}">${extra}${e.t?`<button type="button" class="b-x" data-bfrex="${key}" data-bi="${k}" aria-label="Clear">×</button>`:''}</div>`}
+const bFreeBlock=(key,arr,ph)=>`<div class="b-free-tail">`+bList(arr).map((e,k)=>bFreeLn(key,k,e)).join('')+bAddLn(key,ph)+`</div>`;
 // ---------- small builders ----------
 const bCard=(cls,title,body,g)=>`<div class="b-card ${cls}${g?' g':''}"><h3>${title}</h3><div class="b-body">${body}</div></div>`;
 const bCb=(on,attr)=>`<button type="button" class="b-cb${on?' ck':''}" ${attr} aria-label="${on?'Undo':'Done'}"></button>`;
@@ -48,24 +52,25 @@ function bFoot(side,pv,nx,fo){return`<div class="b-ft"><span class="b-pgn b-pv${
 function bDay(D){const t=today(),lg=bLog(D),dd=bGet(D),h=bLogH();
  const hd=`<div class="b-hd"><div class="b-title">Daily Planner<small>Hey Murph · Day page</small></div><div class="b-date"><span>Date:</span> <b>${bLong(D)}</b>${D!==t?'<button type="button" class="b-today" data-btoday="1">Today</button>':''}<br><span class="b-clock" data-bkclock="1">${bkTime()}</span><label class="b-goto" title="Go to date">📅<input type="date" data-bgoto="1" value="${D}" aria-label="Go to date"></label>${bDots(D)}</div></div>`;
  let ev='';for(const x of(typeof idOn==='function'?idOn(D):[]))ev+=`<div class="b-ev"><time>★</time><span class="t">${esc(x.text||'Important date')}</span></div>`;
- if(lg&&(lg.type||lg.place||lg.plan))ev+=`<div class="b-ev"><time>${esc(typeof dlName==='function'?dlName(lg.type):lg.type)}</time><span class="t">${esc([lg.place,lg.plan||lg.act].filter(Boolean).join(' · ')||'Day log')}</span></div>`;
- (dd.ev||[]).forEach((x,k)=>{ev+=`<div class="b-ev"><time>${esc(x.tm||'•')}</time><span class="t">${esc(x.t)}</span><button type="button" class="b-x" data-bevx="${k}" aria-label="Remove">×</button></div>`});
+ if(lg&&(lg.type||lg.place||lg.plan))ev+=`<div class="b-ev"><time>${esc((lg.type&&typeof dlName==='function'&&dlName(lg.type))||'Note')}</time><span class="t">${esc([lg.place,lg.plan||lg.act].filter(Boolean).join(' · ')||'Day log')}</span></div>`;
+ bList(dd.ev).forEach((x,k)=>{ev+=`<div class="b-ev${x.done?' dn':''}">${bCb(x.done,`data-bfree="ev" data-bi="${k}"`)}<time>${esc(x.tm||'•')}</time><input class="b-add" data-bfreet="ev" data-bi="${k}" value="${esc(x.t)}" maxlength="200" enterkeyhint="done" aria-label="Event ${k+1}"><button type="button" class="b-x" data-bfrex="ev" data-bi="${k}" aria-label="Clear">×</button></div>`});
  const due=items.filter(x=>x.list!=='focus'&&x.due===D&&!x.deleted&&!FLOWV.includes(x.list));
- const events=bCard('sky','Today’s events <em>Hey Murph calendar</em>',(ev||'<div class="b-empty">No events.</div>')+bAddLn('ev','+ add event, e.g. 10:00 Call NITC'));
+ const events=bCard('sky','Today’s events <em>Hey Murph calendar · or write one</em>',(ev||'')+bAddLn('ev','+ add event, e.g. 10:00 Call NITC'));
  const pri=bPri(D),phs=['first priority — write anything','second priority — write anything','third priority — write anything'];
  const openPick=bOpen().filter(x=>!FLOWV.includes(x.list)).sort((a,b)=>((a.due&&a.due<D)?0:1)-((b.due&&b.due<D)?0:1)||(a.due||'9').localeCompare(b.due||'9')||(a.title||'').localeCompare(b.title||''));
  const topLines=pri.map((p,k)=>{const menu=bkPriPick===k?`<div class="b-pri-menu" role="listbox">${openPick.length?openPick.slice(0,24).map(i=>`<button type="button" class="b-pri-opt" data-bpickset="${k}" data-bpickid="${i.id}">${esc(i.title)}</button>`).join(''):'<div class="b-mut">No open tasks to pick.</div>'}</div>`:'';
   return`<div class="b-ln b-pri${p.done?' dn':''}"><span class="b-fn">${k+1}</span>${bCb(p.done,`data-bpri="${k}"`)}<input class="b-add" data-bprit="${k}" value="${esc(p.t)}" placeholder="${phs[k]}" maxlength="200" enterkeyhint="done" aria-label="Priority ${k+1}"><button type="button" class="b-pri-btn${bkPriPick===k?' on':''}" data-bpick="${k}" title="Pick from tasks" aria-label="Pick from tasks">▾</button>${p.t?`<button type="button" class="b-x" data-bprix="${k}" aria-label="Clear">×</button>`:''}${menu}</div>`}).join('');
  const top=bCard('salmon'+(bkPriPick!==null?' pri-open':''),'Top 3 priorities <em>write anything · or pick from tasks</em>',topLines,true);
- const todayL=bCard('sage','Today’s tasks',due.sort((a,b)=>(a.done-b.done)||(a.created-b.created)).map(x=>bItem(x)).join('')+bAddLn('task','+ add task for this day'),true);
+ const todayL=bCard('sage','Today’s tasks <em>due today, plus anything you write</em>',due.sort((a,b)=>(a.done-b.done)||(a.created-b.created)).map(x=>bItem(x)).join('')+bFreeBlock('tdy',dd.tdy,'+ write a task for this day'),true);
  const pen=items.filter(x=>!x.done&&!x.deleted&&x.due&&x.due<D&&x.list!=='focus'&&!FLOWV.includes(x.list)).sort((a,b)=>a.due.localeCompare(b.due));
  const days=d=>Math.round((new Date(D+'T12:00')-new Date(d+'T12:00'))/864e5);
- const pend=bCard('peach','Pending tasks <em>overdue / carried over</em>',pen.map(x=>bItem(x,`<span class="b-tag red">${days(x.due)}d over</span>`)).join('')||'<div class="b-empty">Nothing carried over.</div>',true);
+ const pend=bCard('peach','Pending tasks <em>overdue / carried over, plus anything you write</em>',pen.map(x=>bItem(x,`<span class="b-tag red">${days(x.due)}d over</span>`)).join('')+bFreeBlock('pend',dd.pend,'+ write a pending item'),true);
  const L=hd+events+top+todayL+pend;
- const calls=bCard('lav','Calls and emails',(dd.calls||[]).map((c,k)=>`<div class="b-ln${c.done?' dn':''}">${bCb(c.done,`data-bcall="${k}"`)}<span class="t">${esc(c.t)}</span><button type="button" class="b-x" data-bcallx="${k}" aria-label="Remove">×</button></div>`).join('')+bAddLn('call','+ call or email, e.g. Email: IISc – data sheets'));
+ const calls=bCard('lav','Calls and emails <em>write anything</em>',bFreeBlock('calls',dd.calls,'+ call or email, e.g. Email: IISc – data sheets'));
  let hb='';(H.habits||[]).forEach((x,k)=>{if(x.dl){const ty=lg&&lg.type||'',more=['wo','hol','leave'];
    hb+=`<div class="b-hb"><span class="nm">Day log</span><div class="b-seg">${[['local','Local'],['out',bSpread()?'Out station':'Out stn'],['office','Office']].map(([v,n])=>`<button type="button" class="${v}${ty===v?' on':''}" data-bdl="${v}" data-bh="${k}">${n}</button>`).join('')}<select data-bdlm="${k}" class="${more.includes(ty)?'on':''}" aria-label="Other day type"><option value="">More…</option>${[['wo','WO'],['hol','Holiday'],['leave','Leave']].map(([v,n])=>`<option value="${v}"${ty===v?' selected':''}>${n}</option>`).join('')}</select></div></div>
-   <div class="b-hb"><span class="nm">Customer</span><input class="b-cust" data-bcust="${k}" value="${esc(lg&&lg.place||'')}" placeholder="${ty==='office'?'no visit today':'customer / place'}" maxlength="80" enterkeyhint="done"></div>`}
+   <div class="b-hb"><span class="nm">Customer</span><input class="b-cust" data-bcust="${k}" value="${esc(lg&&lg.place||'')}" placeholder="${ty==='office'?'no visit today — or write anything':'customer / place — write anything'}" maxlength="80" enterkeyhint="done"></div>
+   <div class="b-hb"><span class="nm">Remarks</span><input class="b-cust" data-bplan="${k}" value="${esc(lg&&lg.plan||'')}" placeholder="note about the day — write anything" maxlength="200" enterkeyhint="done"></div>`}
   else hb+=`<div class="b-hb"><span class="nm">${esc(x.name||'Habit')}</span>${bCb(!!(x.days||{})[D],`data-bhab="${k}"`)}<span class="b-mut">${(x.days||{})[D]?'done':'tick when done'}</span></div>`});
  const habits=bCard('mint','Habits',hb||'<div class="b-empty">No habits yet.</div>');
  const y=bGet(bAdd(D,-1)).tmr;
@@ -92,7 +97,7 @@ function bMonth(M){const[y,m]=M.split('-').map(Number),first=new Date(y,m-1,1),n
  const meter=bCard('peach',`Out station days <em>benchmark ${BKOUT} · 10 is perfect</em>`,`<div class="b-meter"><u style="width:${Math.min(100,o*10)}%"></u><s style="left:80%"></s></div><div class="b-hb"><span style="font:700 20px Kalam">${o} of ${BKOUT}</span><span class="b-mut" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(places.join(' · ')||'none logged yet')}</span><span class="b-tag">${o>=BKOUT?'benchmark met':(BKOUT-o)+' to go'}</span></div><div class="b-mut">Local ${cnt.local} · Office ${cnt.office} · WO ${cnt.wo} · Holiday ${cnt.hol} · Leave ${cnt.leave}</div>`);
  const L=hd+ov;
  const mg=bGet(M);
- const goals=bCard('salmon','Month goals / key items',(mg.goals||[]).map((g,k)=>`<div class="b-ln${g.done?' dn':''}">${bCb(g.done,`data-bgoal="${k}"`)}<span class="t">${esc(g.t)}</span><button type="button" class="b-x" data-bgoalx="${k}" aria-label="Remove">×</button></div>`).join('')+bAddLn('goal','+ add a goal for '+bMon(M)),true);
+ const goals=bCard('salmon','Month goals / key items <em>write anything</em>',bFreeBlock('goals',mg.goals,'+ add a goal for '+bMon(M)),true);
  const up=[];for(let d=1;d<=n;d++){const iso=`${M}-${String(d).padStart(2,'0')}`;(typeof idOn==='function'?idOn(iso):[]).forEach(x=>up.push([iso,'★ '+(x.text||'Important date')]));(bGet(iso).ev||[]).forEach(x=>up.push([iso,(x.tm?x.tm+' ':'')+x.t]))}
  items.filter(x=>!x.done&&!x.deleted&&x.due&&x.due.startsWith(M)&&x.due>=t&&!FLOWV.includes(x.list)).forEach(x=>up.push([x.due,'☐ '+x.title]));
  up.sort((a,b)=>a[0].localeCompare(b[0]));const upc=up.filter(x=>x[0]>=(M===t.slice(0,7)?t:M+'-01'));
@@ -105,7 +110,7 @@ function bMonth(M){const[y,m]=M.split('-').map(Number),first=new Date(y,m-1,1),n
 // ---------- Task types ----------
 function bTypePage(t,idx){const L=bOpen().filter(i=>['focus','todo','cold'].includes(i.list)&&bTypeOf(i,t)).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(a.created-b.created));
  const hd=`<div class="b-hd"><div class="b-title" style="font-size:26px">${t.n}<small>Hey Murph · task type ${idx+1} of 6</small></div><div class="b-date"><span>Priority</span> <b>#${idx+1} of 6</b></div></div>`;
- const body=`<div class="b-desc">${t.d}</div>`+L.map(i=>bItem(i,`<span class="b-tag">${bLN[i.list]||''}${i.due?' · '+i.due.slice(8)+'/'+i.due.slice(5,7):''}</span>`)).join('')+(L.length?'':'<div class="b-empty">Nothing here. Good.</div>')+bAddLn('type','+ add a To do tagged '+t.k,`data-btag="${esc(t.tag)}"`);
+ const body=`<div class="b-desc">${t.d}</div>`+L.map(i=>bItem(i,`<span class="b-tag">${bLN[i.list]||''}${i.due?' · '+i.due.slice(8)+'/'+i.due.slice(5,7):''}</span>`)).join('')+(L.length?'':'<div class="b-empty">Nothing here. Good.</div>')+bAddLn('type','+ write a To do tagged '+t.k,`data-btag="${esc(t.tag)}"`);
  const c=`<div class="b-card ${t.c} g b-roomy"><h3>${t.n} <em>${t.k} · ${L.length} open</em></h3><div class="b-body">${body}</div></div>`;
  const ord=bCard('butter','Priority order',`<div class="b-order">${BKT.map(x=>`<b class="${x.k===t.k?'on':''}">${x.k}</b>`).join('<span>→</span>')}</div>`);
  return hd+c+ord}
@@ -116,7 +121,7 @@ const bColdN=()=>Math.max(1,Math.ceil((bColdL().length+1)/(BKCOLD*2)));
 function bColdPage(L,from,pg,total,last){const f=openIn('focus').length;
  const rows=L.slice(from,from+BKCOLD).map(i=>{const tg=(i.tags||[]).map(t=>BKSHORT[t]).filter(Boolean)[0];return`<div class="b-ln">${bCb(false,`data-bdone="${i.id}"`)}<span class="t" data-bview="${i.id}">${esc(i.title)}</span>${tg?`<span class="b-tag">${tg}</span>`:''}<button type="button" class="${f<CAP?'b-promo':'b-up'}" data-bpromo="${i.id}" title="Promote to Focus">▲${f<CAP?' Focus':''}</button></div>`}).join('');
  const hd=`<div class="b-hd"><div class="b-title">Cold Storage<small>Hey Murph · undated tasks · page ${pg} of ${total}</small></div><div class="b-date"><span>Parked:</span> <b>${L.length} task${L.length===1?'':'s'}</b></div></div>`;
- const card=`<div class="b-card ice g b-roomy"><h3>Cold Storage <em>page ${pg} of ${total}</em></h3><div class="b-body">${rows||(from?'':'<div class="b-empty">Cold Storage is empty.</div>')}${last?bAddLn('cold','+ park a new task here'):''}</div></div>`;
+ const card=`<div class="b-card ice g b-roomy"><h3>Cold Storage <em>page ${pg} of ${total}</em></h3><div class="b-body">${rows||(from?'':'<div class="b-empty">Cold Storage is empty.</div>')}${last?bAddLn('cold','+ write a task to park here'):''}</div></div>`;
  const info=bCard('butter','Promote to Focus',`<div class="b-hb"><span class="b-tag navy">Focus ${f} / ${CAP}</span><span class="b-mut" style="flex:1">${f<CAP?'Tap ▲ Focus on a line to move it to the Focus List.':'Full. Finish or send one back to Cold Storage before promoting.'}</span></div>`);
  return hd+card+info}
 function bCold(s){const L=bColdL(),N=bColdN(),a=s*2*BKCOLD,last=s===N-1;
@@ -250,15 +255,12 @@ bk.addEventListener('click',e=>{const q=s=>e.target.closest(s),D=bs.key;let b;
  if(b=q('[data-bkcold]')){const i=items.find(x=>x.id===b.dataset.bkcold);if(!i||!confirm('Send "'+i.title+'" to Cold Storage?'))return;i.list='cold';i.top=false;save();toast('Sent to Cold Storage. Focus '+openIn('focus').length+'/'+CAP);return bRedraw()}
  if(b=q('[data-bkset]')){const k=b.dataset.bkset;if(k==='menu')$('#menuBtn').click();else if(k==='sync'){const s=$('#syncBtn');if(s)s.click();setTimeout(bRedraw,1500)}else if(k==='csv'&&typeof dlCsv==='function'&&typeof dlHi==='function'&&dlHi()!==null){dlMon=today().slice(0,7);dlCsv(dlHi())}return}
  if(b=q('[data-bpromo]')){const id=b.dataset.bpromo;if(!canIn('focus'))return;const i=items.find(x=>x.id===id);if(!i)return;i.list='focus';i.top=false;save();toast('Moved to Focus List ('+openIn('focus').length+'/'+CAP+')');return bRedraw()}
- if(b=q('[data-bcall]')){const k=+b.dataset.bcall;bPut(D,x=>{x.calls=x.calls||[];if(x.calls[k])x.calls[k].done=!x.calls[k].done});return bRedraw()}
- if(b=q('[data-bcallx]')){const k=+b.dataset.bcallx;bPut(D,x=>{(x.calls||[]).splice(k,1)});return bRedraw()}
- if(b=q('[data-bgoal]')){const k=+b.dataset.bgoal;bPut(D,x=>{x.goals=x.goals||[];if(x.goals[k])x.goals[k].done=!x.goals[k].done});return bRedraw()}
- if(b=q('[data-bgoalx]')){const k=+b.dataset.bgoalx;bPut(D,x=>{(x.goals||[]).splice(k,1)});return bRedraw()}
+ if(b=q('[data-bfree]')){const key=b.dataset.bfree,k=+b.dataset.bi,cur=bList(bGet(key==='goals'?bs.key:D)[key])[k];if(cur)bListPut(key==='goals'?bs.key:D,key,k,{done:!cur.done});return bRedraw()}
+ if(b=q('[data-bfrex]')){const key=b.dataset.bfrex,k=+b.dataset.bi,K=key==='goals'?bs.key:D;bPut(K,x=>{(x[key]||[]).splice(k,1)});return bRedraw()}
  if(b=q('[data-bpri]')){const k=+b.dataset.bpri;bkPriPick=null;bPriPut(D,k,{done:!bPri(D)[k].done});return bRedraw()}
  if(b=q('[data-bprix]')){const k=+b.dataset.bprix;bkPriPick=null;bPriPut(D,k,{t:'',done:false});return bRedraw()}
  if(b=q('[data-bpick]')){const k=+b.dataset.bpick;bkPriPick=bkPriPick===k?null:k;return bRedraw()}
  if(b=q('[data-bpickset]')){const k=+b.dataset.bpickset,i=items.find(x=>x.id===b.dataset.bpickid);bkPriPick=null;if(i)bPriPut(D,k,{t:i.title,done:false});return bRedraw()}
- if(b=q('[data-bevx]')){const k=+b.dataset.bevx;bPut(D,x=>{(x.ev||[]).splice(k,1)});return bRedraw()}
  if(b=q('[data-bdl]'))return bSetLog(+b.dataset.bh,{type:b.dataset.bdl});
  if(b=q('[data-bhab]')){const h=H.habits[+b.dataset.bhab];h.days=h.days||{};h.ts=h.ts||{};h.days[D]=h.days[D]?0:1;h.ts[D]=Date.now();H.updatedAt=Date.now();hsave();return bRedraw()}
  if(b=q('[data-bjt]')){e.stopPropagation();return jtoTask(b.dataset.bjt)}
@@ -276,23 +278,28 @@ bk.addEventListener('change',e=>{const g=e.target.closest('[data-bgoto]');if(g){
  const s=e.target.closest('[data-bdlm]');if(s){bSetLog(+s.dataset.bdlm,{type:s.value});return}
  const idr=e.target.closest('[data-bkid]');if(idr&&typeof idSlots==='function'){const k=+idr.dataset.bkid,sl=idSlots(),row=idr.closest('.b-id');sl[k]={date:row.querySelector('.b-iddate').value,text:row.querySelector('.b-idtext').value.trim()};idSave(sl);return}
  const hb=e.target.closest('[data-bkhab]');if(hb){const h=H.habits[+hb.dataset.bkhab],v=hb.value.trim();if(h&&v&&v!==h.name){h.name=v;H.updatedAt=Date.now();hsave();toast('Habit renamed')}return}
- const c=e.target.closest('[data-bcust]');if(c){const v=c.value.trim(),cur=bLog(bs.key);if((cur&&cur.place||'')!==v){c.blur();bSetLog(+c.dataset.bcust,{place:v})}}});
-bk.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const a=e.target.closest('[data-badd]'),c=e.target.closest('[data-bcust],[data-bkid],[data-bkhab],[data-bprit]');if(c){e.preventDefault();c.blur();return}if(!a)return;e.preventDefault();
+ const c=e.target.closest('[data-bcust]');if(c){const v=c.value.trim(),cur=bLog(bs.key);if((cur&&cur.place||'')!==v){c.blur();bSetLog(+c.dataset.bcust,{place:v})}return}
+ const pl=e.target.closest('[data-bplan]');if(pl){const v=pl.value.trim(),cur=bLog(bs.key);if((cur&&cur.plan||'')!==v){pl.blur();bSetLog(+pl.dataset.bplan,{plan:v})}}});
+bk.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const a=e.target.closest('[data-badd]'),c=e.target.closest('[data-bcust],[data-bplan],[data-bkid],[data-bkhab],[data-bprit],[data-bfreet]');if(c){e.preventDefault();c.blur();return}if(!a)return;e.preventDefault();
  const v=a.value.trim(),D=bs.key,kind=a.dataset.badd;if(!v)return;a.value='';a.blur();
- if(kind==='task'){if(add(v,'todo')){const i=items[items.length-1];i.due=D;save()}}
+ if(kind==='task'||kind==='tdy')bPut(D,x=>{(x.tdy=x.tdy||[]).push({t:v,done:false})});
+ else if(kind==='pend')bPut(D,x=>{(x.pend=x.pend||[]).push({t:v,done:false})});
  else if(kind==='todo'){const sel=a.parentNode.querySelector('.b-tsel'),tg=sel&&sel.value;if(add(v,'todo')&&tg){const i=items[items.length-1];if(!i.tags.includes(tg))i.tags.push(tg);save()}}
  else if(kind==='focus')add(v,'focus');
  else if(kind==='cold')add(v,'cold');
  else if(kind==='type'){if(add(v,'todo')){const i=items[items.length-1];const tg=a.dataset.btag;if(tg&&!i.tags.includes(tg))i.tags.push(tg);save()}}
- else if(kind==='call')bPut(D,x=>{(x.calls=x.calls||[]).push({t:v,done:false})});
- else if(kind==='goal')bPut(D,x=>{(x.goals=x.goals||[]).push({t:v,done:false})});
+ else if(kind==='call'||kind==='calls')bPut(D,x=>{(x.calls=x.calls||[]).push({t:v,done:false})});
+ else if(kind==='goal'||kind==='goals')bPut(D,x=>{(x.goals=x.goals||[]).push({t:v,done:false})});
  else if(kind==='ev'){const m=v.match(/^(\d{1,2}[:.]\d{2})\s*(.*)$/);bPut(D,x=>{(x.ev=x.ev||[]).push(m?{tm:m[1].replace('.',':'),t:m[2]||v}:{tm:'',t:v});x.ev.sort((p,q)=>(p.tm||'99').localeCompare(q.tm||'99'))})}
  bRedraw()});
 let bNoteT=null;
+function bFlushFree(el){if(!el)return;const D=bs.key,key=el.dataset.bfreet,k=+el.dataset.bi,v=el.value;const cur=(bList(bGet(D)[key])[k]||{}).t||'';if(cur!==v)bListPut(D,key,k,{t:v})}
 bk.addEventListener('input',e=>{const n=e.target.closest('[data-bnote]');if(n){const f=n.dataset.bnote,v=n.value,D=bs.key;clearTimeout(bNoteT);bNoteT=setTimeout(()=>bPut(D,x=>{x[f]=v}),700);return}
- const p=e.target.closest('[data-bprit]');if(!p)return;const k=+p.dataset.bprit,v=p.value,D=bs.key;clearTimeout(bNoteT);bNoteT=setTimeout(()=>bPriPut(D,k,{t:v}),700)});
+ const p=e.target.closest('[data-bprit]');if(p){const k=+p.dataset.bprit,v=p.value,D=bs.key;clearTimeout(bNoteT);bNoteT=setTimeout(()=>bPriPut(D,k,{t:v}),700);return}
+ const f=e.target.closest('[data-bfreet]');if(!f)return;clearTimeout(bNoteT);const el=f;bNoteT=setTimeout(()=>bFlushFree(el),700)});
 bk.addEventListener('focusout',e=>{const n=e.target.closest('[data-bnote]');if(n){clearTimeout(bNoteT);const f=n.dataset.bnote,v=n.value,D=bs.key;if((bGet(D)[f]||'')!==v)bPut(D,x=>{x[f]=v})}
  const p=e.target.closest('[data-bprit]');if(p){clearTimeout(bNoteT);const k=+p.dataset.bprit,v=p.value,D=bs.key;if(((bPri(D)[k]||{}).t||'')!==v)bPriPut(D,k,{t:v})}
+ const f=e.target.closest('[data-bfreet]');if(f){clearTimeout(bNoteT);bFlushFree(f)}
  setTimeout(()=>{if(bPend&&view==='book'&&!(document.activeElement&&bk.contains(document.activeElement)&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)))renderBook(true)},50)});
 // swipe that follows the finger (phone): the page rotates with the drag, then completes or springs back
 let bTX=null;

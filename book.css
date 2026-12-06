@@ -250,3 +250,7 @@ html:has(body.bookv){background:#fff}
 
 .b-card.pri-open{z-index:8}
 .b-card.pri-open .b-body{overflow:visible}
+.b-ln.dn .b-add,.b-ev.dn .b-add{text-decoration:line-through;text-decoration-color:rgba(28,122,52,.7);opacity:.75}
+.b-ev .b-add{flex:1;min-width:0}
+
+.b-free-tail{position:sticky;bottom:0;background:var(--bg);z-index:2;padding-top:2px}

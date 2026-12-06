@@ -57,11 +57,13 @@ test('v97 meta.book merges per key, newest wins, keeps both sides',()=>{const L=
  const m=C.mergeMeta(L,R);assert.equal(m.lastReviewAt,9);assert.equal(m.book.d['2026-12-07'].notes,'L');assert.ok(m.book.d['2026-12']);assert.ok(m.book.d['2026-12-08']);
  assert.equal(C.mergeMeta({updatedAt:1},R).book.d['2026-12-08'].tmr,'x');assert.ok(!C.mergeMeta({updatedAt:1},{updatedAt:2}).book)});
 test('v99 meta.book pri (Top 3) is additive and survives per-key merge',()=>{
- const L={updatedAt:50,book:{d:{'2026-12-06':{pri:[{t:'Call NITC',done:false},{t:'',done:false},{t:'',done:false}],notes:'keep',updatedAt:40}},updatedAt:40}};
+ const L={updatedAt:50,book:{d:{'2026-12-06':{pri:[{t:'Call NITC',done:false},{t:'',done:false},{t:'',done:false}],tdy:[{t:'Draft weekly plan',done:false}],pend:[{t:'Chase a quote',done:false}],notes:'keep',updatedAt:40}},updatedAt:40}};
  const R={updatedAt:60,book:{d:{'2026-12-06':{pri:[{t:'old',done:true}],notes:'old',updatedAt:20},'2026-12-07':{pri:[{t:'Other',done:true}],updatedAt:55}},updatedAt:55}};
  const m=C.mergeMeta(L,R);
  assert.equal(m.book.d['2026-12-06'].pri[0].t,'Call NITC');
  assert.equal(m.book.d['2026-12-06'].pri[0].done,false);
  assert.equal(m.book.d['2026-12-06'].notes,'keep');
+ assert.equal(m.book.d['2026-12-06'].tdy[0].t,'Draft weekly plan');
+ assert.equal(m.book.d['2026-12-06'].pend[0].t,'Chase a quote');
  assert.equal(m.book.d['2026-12-07'].pri[0].t,'Other');
  assert.ok(!C.mergeMeta({updatedAt:1},{updatedAt:2}).book)});
