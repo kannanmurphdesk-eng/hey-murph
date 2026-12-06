@@ -1,5 +1,6 @@
 'use strict';
-// ===== v97: Journal book — Day / Month / task-type / Cold Storage pages =====
+// ===== v98: The whole app is a book (linear pages). Only Customer Universe keeps the old screen. =====
+// v97 introduced Day / Month / task-type / Cold Storage pages.
 // UI over existing data (items, habits day log, journal, meta.importantDates).
 // New day-page fields are additive in meta.book.d[key] (key = YYYY-MM-DD or YYYY-MM): {calls:[{t,done}], notes, tmr, ev:[{tm,t}], goals:[{t,done}], updatedAt}.
 if(!TAGS.includes('thankless')){TAGS.push('thankless');TC.thankless='#a98bf0'}
@@ -40,7 +41,7 @@ const bDots=d=>{const w=new Date(d+'T12:00').getDay();return`<span class="b-dots
 function bFoot(side,pv,nx,fo){return`<div class="b-ft"><span class="b-pgn b-pv${pv?'':' off'}" data-bnav="-1">‹ ${esc(pv||'')}</span><span class="fo">${esc(fo)}</span><span class="b-pgn b-nx${nx?'':' off'}" data-bnav="1">${esc(nx||'')} ›</span></div>`}
 // ---------- Day ----------
 function bDay(D){const t=today(),lg=bLog(D),dd=bGet(D),h=bLogH();
- const hd=`<div class="b-hd"><div class="b-title">Daily Planner<small>Hey Murph · Day page</small></div><div class="b-date"><span>Date:</span> <b>${bLong(D)}</b>${D!==t?'<button type="button" class="b-today" data-btoday="1">Today</button>':''}<br>${bDots(D)}</div></div>`;
+ const hd=`<div class="b-hd"><div class="b-title">Daily Planner<small>Hey Murph · Day page</small></div><div class="b-date"><span>Date:</span> <b>${bLong(D)}</b>${D!==t?'<button type="button" class="b-today" data-btoday="1">Today</button>':''}<br><span class="b-clock" data-bkclock="1">${bkTime()}</span><label class="b-goto" title="Go to date">📅<input type="date" data-bgoto="1" value="${D}" aria-label="Go to date"></label>${bDots(D)}</div></div>`;
  let ev='';for(const x of(typeof idOn==='function'?idOn(D):[]))ev+=`<div class="b-ev"><time>★</time><span class="t">${esc(x.text||'Important date')}</span></div>`;
  if(lg&&(lg.type||lg.place||lg.plan))ev+=`<div class="b-ev"><time>${esc(typeof dlName==='function'?dlName(lg.type):lg.type)}</time><span class="t">${esc([lg.place,lg.plan||lg.act].filter(Boolean).join(' · ')||'Day log')}</span></div>`;
  (dd.ev||[]).forEach((x,k)=>{ev+=`<div class="b-ev"><time>${esc(x.tm||'•')}</time><span class="t">${esc(x.t)}</span><button type="button" class="b-x" data-bevx="${k}" aria-label="Remove">×</button></div>`});
@@ -64,7 +65,7 @@ function bDay(D){const t=today(),lg=bLog(D),dd=bGet(D),h=bLogH();
  const je=J.filter(e=>jday(e.created)===D).sort((a,b)=>a.created-b.created);
  const jl=je.map(e=>`<div class="b-je" data-bj="${e.id}"><span class="jb"><button type="button" data-bjt="${e.id}">✓ task</button><button type="button" data-bjn="${e.id}">📝 note</button></span><span class="jt">${jtime(e.created)}</span>${e.type?`<span class="b-tag">${esc(e.type)}</span> `:''}<span class="jx">${esc(jtitle(e))}</span></div>`).join('');
  const journal=bCard('ice','Journal <em>capture</em>',`${jl}<div class="b-cap"><textarea class="b-ruled" id="bJText" placeholder="capture a thought, idea or decision…"></textarea><div class="b-capbar"><button type="button" class="b-btn" data-bjsave="1">Save to journal</button></div></div>`,true);
- const R=calls+habits+notes+journal;
+ const R=`<div class="b-row" style="flex:none">${bkMini(D)}${calls}</div>`+habits+notes+journal;
  return{L,R,pv:bShort(bAdd(D,-1)),nx:bShort(bAdd(D,1)),fo:bShort(D)}}
 // ---------- Month ----------
 const BKLC={out:'Out',local:'Loc',office:'Off',wo:'WO',hol:'Hol',leave:'Lv'};
@@ -76,12 +77,12 @@ function bMonth(M){const[y,m]=M.split('-').map(Number),first=new Date(y,m-1,1),n
   const lines=[lg&&lg.place,...im.map(x=>x.text),...ev.map(x=>x.t)].filter(Boolean);
   cells+=`<button type="button" class="b-cd ${ty}${iso===t?' tdy':''}" data-bday="${iso}"><b>${d}</b>${ty&&(lg||dow===0)?`<span class="mk">${BKLC[ty]||''}</span>`:''}${lines.slice(0,3).map(x=>`<i>${esc(x)}</i>`).join('')}${open?`<span class="nt${iso<t?' od':''}">${open}</span>`:''}</button>`}
  const rows=Math.ceil((lead+n)/7);for(let k=lead+n;k<rows*7;k++)cells+='<div class="b-cd off"></div>';
- const hd=`<div class="b-hd"><div class="b-title">Monthly Planner<small>Hey Murph · Month page</small></div><div class="b-date"><span>Month:</span> <b>${bMon(M)}</b>${M!==t.slice(0,7)?'<button type="button" class="b-today" data-bmnow="1">This month</button>':''}</div></div>`;
+ const hd=`<div class="b-hd"><div class="b-title">Calendar<small>Hey Murph · month page · tap a day to open it</small></div><div class="b-date"><button type="button" class="b-mnav" data-bmm="-1" aria-label="Previous month">‹</button> <b>${bMon(M)}</b> <button type="button" class="b-mnav" data-bmm="1" aria-label="Next month">›</button>${M!==t.slice(0,7)?'<button type="button" class="b-today" data-bmnow="1">This month</button>':''}</div></div>`;
  const lg='<div class="b-legend"><span style="--c:#ffb784">Out station</span><span style="--c:#bfe8c8">Local</span><span style="--c:#dfe5ff">Office</span><span style="--c:#fff3b8">WO</span><span style="--c:#ffd9a0">Holiday</span><span style="--c:#f7c6e0">Leave</span></div>';
  const ov=`<div class="b-card sky g"><h3>Month overview <em>events and Day log</em></h3><div class="b-cal" style="grid-template-rows:18px repeat(${rows},1fr)">${cells}</div>${lg}</div>`;
  const o=cnt.out,places=h?Object.keys(h.log||{}).filter(d=>d.startsWith(M)&&!h.log[d].del&&h.log[d].type==='out'&&d<=t).sort().map(d=>`${+d.slice(8)}${h.log[d].place?' '+h.log[d].place:''}`):[];
  const meter=bCard('peach',`Out station days <em>benchmark ${BKOUT} · 10 is perfect</em>`,`<div class="b-meter"><u style="width:${Math.min(100,o*10)}%"></u><s style="left:80%"></s></div><div class="b-hb"><span style="font:700 20px Kalam">${o} of ${BKOUT}</span><span class="b-mut" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(places.join(' · ')||'none logged yet')}</span><span class="b-tag">${o>=BKOUT?'benchmark met':(BKOUT-o)+' to go'}</span></div><div class="b-mut">Local ${cnt.local} · Office ${cnt.office} · WO ${cnt.wo} · Holiday ${cnt.hol} · Leave ${cnt.leave}</div>`);
- const L=hd+ov+meter;
+ const L=hd+ov;
  const mg=bGet(M);
  const goals=bCard('salmon','Month goals / key items',(mg.goals||[]).map((g,k)=>`<div class="b-ln${g.done?' dn':''}">${bCb(g.done,`data-bgoal="${k}"`)}<span class="t">${esc(g.t)}</span><button type="button" class="b-x" data-bgoalx="${k}" aria-label="Remove">×</button></div>`).join('')+bAddLn('goal','+ add a goal for '+bMon(M)),true);
  const up=[];for(let d=1;d<=n;d++){const iso=`${M}-${String(d).padStart(2,'0')}`;(typeof idOn==='function'?idOn(iso):[]).forEach(x=>up.push([iso,'★ '+(x.text||'Important date')]));(bGet(iso).ev||[]).forEach(x=>up.push([iso,(x.tm?x.tm+' ':'')+x.t]))}
@@ -91,7 +92,7 @@ function bMonth(M){const[y,m]=M.split('-').map(Number),first=new Date(y,m-1,1),n
  let hm=`<div class="b-mdl">${Array.from({length:n},(_,k)=>`<span>${k+1}</span>`).join('')}</div>`;
  (H.habits||[]).forEach(x=>{hm+=`<div class="b-hname">${esc(x.dl?'Day log':(x.name||'Habit'))}</div><div class="b-mdots" style="grid-template-columns:repeat(${n},1fr)">${Array.from({length:n},(_,k)=>{const iso=`${M}-${String(k+1).padStart(2,'0')}`;let c='';if(x.dl){const e=(x.log||{})[iso];c=e&&!e.del&&e.type?e.type:''}else c=(x.days||{})[iso]?'on':'';return`<span class="${c}${iso>t?' fut':''}" title="${iso}"></span>`}).join('')}</div>`});
  const habits=bCard('mint','Habits <em>month view</em>',hm+'<div class="b-legend"><span style="--c:#ff9a3d">Out station</span><span style="--c:#7ccf8f">Local</span><span style="--c:#9fb4ff">Office</span><span style="--c:#ffe27a">WO</span><span style="--c:#2fa84f">Done</span></div>');
- const R=goals+coming+habits;
+ const R=meter+goals+coming+habits;
  return{L,R,pv:bMon(bAddM(M,-1)).split(' ')[0],nx:bMon(bAddM(M,1)).split(' ')[0],fo:bMon(M)}}
 // ---------- Task types ----------
 function bTypePage(t,idx){const L=bOpen().filter(i=>['focus','todo','cold'].includes(i.list)&&bTypeOf(i,t)).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(a.created-b.created));
@@ -112,49 +113,134 @@ function bColdPage(L,from,pg,total,last){const f=openIn('focus').length;
  return hd+card+info}
 function bCold(s){const L=bColdL(),N=bColdN(),a=s*2*BKCOLD,last=s===N-1;
  return{L:bColdPage(L,a,2*s+1,2*N,false),R:bColdPage(L,a+BKCOLD,2*s+2,2*N,last),pv:s>0?'Cold page '+(2*s):'Thankless',nx:s<N-1?'Cold page '+(2*s+3):'',fo:'Cold Storage'}}
-// ---------- book frame ----------
-function bSpreadOf(){if(bs.sec==='day')return bDay(bs.key);if(bs.sec==='month')return bMonth(bs.key);if(bs.sec==='types')return bTypes(bs.key);bs.key=Math.min(bs.key,bColdN()-1);return bCold(bs.key)}
+// ---------- v98 helpers ----------
+const bkTime=()=>new Date().toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true});
+setInterval(()=>{document.querySelectorAll('[data-bkclock]').forEach(x=>x.textContent=bkTime())},15000);
+let bkMiniM=null,bkMiniFor=null;
+function bkMini(D){if(bkMiniFor!==D){bkMiniFor=D;bkMiniM=D.slice(0,7)}const M=bkMiniM,[y,m]=M.split('-').map(Number),lead=new Date(y,m-1,1).getDay(),n=new Date(y,m,0).getDate(),t=today();
+ let c='SMTWTFS'.split('').map(x=>`<b>${x}</b>`).join('');for(let k=0;k<lead;k++)c+='<i></i>';
+ for(let d=1;d<=n;d++){const iso=`${M}-${String(d).padStart(2,'0')}`,lg=bLog(iso);c+=`<button type="button" class="${iso===t?'tdy ':''}${iso===D?'sel ':''}${lg&&lg.type?'lt-'+lg.type:''}" data-bday="${iso}">${d}</button>`}
+ return`<div class="b-card sky b-mini"><div class="b-mh"><button type="button" data-bkmm="-1" aria-label="Previous month">‹</button><span>${new Date(M+'-01T12:00').toLocaleDateString('en-GB',{month:'short',year:'numeric'})}</span><button type="button" data-bkmm="1" aria-label="Next month">›</button></div><div class="b-mg">${c}</div></div>`}
+// ---------- Focus List ----------
+function bkFocus(){const F=openIn('focus').sort(bFocusOrder),p1=F.filter(x=>x.top).length;let rows='',addShown=false;
+ for(let n=0;n<CAP;n++){const f=F[n];if(f){const ty=typeof focusType==='function'?focusType(f):'',tk={'Damage control':'DC','Preventive damage control':'PDC','Necessary task':'NT'}[ty];
+   rows+=`<div class="b-ln b-fs"><span class="b-fn">${n+1}</span>${bCb(false,`data-bdone="${f.id}"`)}<span class="t" data-bview="${f.id}">${esc(f.title)}</span>${tk?`<span class="b-tag">${tk}</span>`:''}<button type="button" class="b-p1${f.top?' on':''}" data-bkp1="${f.id}" title="Top priority (max ${TOPCAP})">P1</button><button type="button" class="b-up" data-bkcold="${f.id}" title="Send to Cold Storage">▼</button></div>`}
+  else if(!addShown){addShown=true;rows+=`<div class="b-ln b-fs"><span class="b-fn">${n+1}</span><input class="b-add" data-badd="focus" placeholder="+ add a Focus topic (Customer - Product - End user)" maxlength="200" enterkeyhint="done"></div>`}
+  else rows+=`<div class="b-ln b-fs blank"><span class="b-fn">${n+1}</span><span class="t">&nbsp;</span></div>`}
+ const hd=`<div class="b-hd"><div class="b-title">Focus List<small>Hey Murph · 10 topics · max ${TOPCAP} P1</small></div><div class="b-date"><span>Open:</span> <b>${F.length} / ${CAP}</b><br><span>P1:</span> <b>${p1} / ${TOPCAP}</b></div></div>`;
+ const L=hd+`<div class="b-card salmon g b-roomy"><h3>Focus topics <em>tap a topic to view or edit</em></h3><div class="b-body">${rows}</div></div>`+bCard('butter','Focus rules',`<div class="b-mut">Always 10 topics. When one is done, promote one from Cold Storage. When one is added, send one to Cold Storage (▼). P1 = top priority, at most ${TOPCAP}.</div>`);
+ const sl=typeof idSlots==='function'?idSlots():[];
+ const ids=bCard('peach','Important dates <em>shown on the Calendar and Day pages</em>',sl.map((x,k)=>`<div class="b-ln b-id"><span class="b-fn">${k+1}</span><input type="date" class="b-iddate" data-bkid="${k}" value="${esc(x.date)}" aria-label="Important date ${k+1}"><input class="b-add b-idtext" data-bkid="${k}" value="${esc(x.text)}" placeholder="what happens" maxlength="120" enterkeyhint="done"></div>`).join(''));
+ let lk='';for(const f of F){const T=openIn('todo').filter(t=>t.topic===f.id).sort(todoSort);if(T.length)lk+=`<div class="b-sub">${esc(f.title)}</div>`+T.map(t=>bItem(t,t.due?`<span class="b-tag${isOver(t)?' red':''}">${t.due.slice(8)}/${t.due.slice(5,7)}</span>`:'')).join('')}
+ const linked=bCard('lav','Linked To dos <em>by Focus topic</em>',lk||'<div class="b-empty">No To dos linked yet. Link them from a topic’s Edit.</div>',true);
+ return{L,R:ids+linked}}
+// ---------- Tasks ----------
+const BKADDT=[['','No type'],['damage control','DC'],['preventive damage control','PDC'],['necessary task','NT'],['quick wins','QW'],['thankless','TH']];
+function bkTasks(){const T=openIn('todo').sort((a,b)=>(isOver(b)-isOver(a))||todoSort(a,b)),od=T.filter(isOver).length;
+ const hd=`<div class="b-hd"><div class="b-title">Tasks<small>Hey Murph · all To dos</small></div><div class="b-date"><span>Open:</span> <b>${T.length}</b>${od?`<br><span>Overdue:</span> <b>${od}</b>`:''}</div></div>`;
+ const ln=T.map(i=>{const ss=subsOf(i);return bItem(i,`${ss.length?`<span class="b-tag">☑ ${ss.filter(s=>s.done).length}/${ss.length}</span>`:''}${i.due?`<span class="b-tag${isOver(i)?' red':''}">${i.due.slice(8)}/${i.due.slice(5,7)}</span>`:''}`)}).join('');
+ const add=`<div class="b-ln"><span class="b-cb nb"></span><input class="b-add" data-badd="todo" placeholder="+ add a To do" maxlength="200" enterkeyhint="done"><select class="b-tsel" aria-label="Task type">${BKADDT.map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select></div>`;
+ const L=hd+`<div class="b-card sage g b-roomy"><h3>To do <em>overdue first</em></h3><div class="b-body">${add}${ln||'<div class="b-empty">All clear.</div>'}</div></div>`;
+ const fl=k=>items.filter(i=>i.list===k&&!i.done&&!i.deleted&&i.active!==false).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
+ const fx=(cls,n,k)=>{const L2=fl(k);return bCard(cls,`${n} <em>${L2.length}</em>`,L2.map(i=>`<div class="b-ln"><span class="b-cb nb"></span><span class="t" data-bkpo="${i.id}">${esc(i.title)}</span>${i.stage?`<span class="b-tag">${esc(String(i.stage).slice(0,18))}</span>`:''}</div>`).join('')||'<div class="b-empty">None.</div>',true)};
+ const done=items.filter(i=>i.done&&i.list==='todo').sort((a,b)=>(b.doneAt||0)-(a.doneAt||0)).slice(0,8);
+ const R=fx('sky','PO funnel','po')+`<div class="b-row g">${fx('peach','Delivery','del')}${fx('pink','Payment','pay')}</div>`+bCard('mint','Done recently <em>tick to undo</em>',done.map(i=>bItem(i)).join('')||'<div class="b-empty">Nothing yet.</div>',true);
+ return{L,R}}
+// ---------- Settings ----------
+function bkSettings(){const sl=($('#syncLine')||{}).textContent||'Sync status unknown';
+ const hd=`<div class="b-hd"><div class="b-title">Settings<small>Hey Murph · ${typeof APPV!=='undefined'?APPV:''}</small></div></div>`;
+ const sync=bCard('sky','Sync and security',`<div class="b-ln"><span class="t">${esc(sl)}</span></div><div class="b-btns"><button type="button" class="b-btn" data-bkset="sync">Sync now / connect</button><button type="button" class="b-btn lite" data-bkset="menu">PIN, sync and backups…</button></div>`);
+ const hab=bCard('mint','Habits <em>rename here; tick them on the Day page</em>',(H.habits||[]).map((h,k)=>`<div class="b-ln"><span class="b-fn">${k+1}</span><input class="b-add" data-bkhab="${k}" value="${esc(h.name||'')}" maxlength="40" enterkeyhint="done">${h.dl?'<span class="b-tag navy">Day log</span>':''}</div>`).join(''));
+ const tr=bCard('peach','Travel data',`<div class="b-mut">Day log types and customers for the month shown on the Calendar page.</div><div class="b-btns"><button type="button" class="b-btn" data-bkset="csv">Export month CSV</button></div>`);
+ const L=hd+sync+hab+tr;
+ const order=bCard('butter','Book order <em>swipe or use ‹ › to move</em>',['Day pages (earlier days before Today)','Today','Focus List','Tasks','DC · PDC','Overdue · Necessary','Quick Win · Thankless','Cold Storage','Calendar (month)','Customer Universe','Settings'].map((x,k)=>`<div class="b-ln"><span class="b-fn">${k+1}</span><span class="t">${x}</span></div>`).join(''),true);
+ const how=bCard('lav','Moving around',`<div class="b-mut">🔖 top-right shows the bookmarks and Go to date. Swipe (phone) or ← → keys (computer) turn pages. Future days: tap a date on the Calendar or the small calendar on the Day page.</div>`);
+ return{L,R:order+how}}
+// ---------- linear frame ----------
+function bSpreadOf(){const s=bs;if(s.sec==='day')return bDay(s.key);if(s.sec==='focus')return bkFocus();if(s.sec==='tasks')return bkTasks();if(s.sec==='month')return bMonth(s.key);if(s.sec==='types')return bTypes(s.key);if(s.sec==='settings')return bkSettings();s.key=Math.min(s.key,bColdN()-1);return bCold(s.key)}
+function bMove(dir,s){s=s||bs;const t=today();
+ if(s.sec==='day')return dir<0?{sec:'day',key:bAdd(s.key,-1)}:s.key<t?{sec:'day',key:bAdd(s.key,1)}:{sec:'focus',key:0};
+ if(s.sec==='focus')return dir<0?{sec:'day',key:t}:{sec:'tasks',key:0};
+ if(s.sec==='tasks')return dir<0?{sec:'focus',key:0}:{sec:'types',key:0};
+ if(s.sec==='types'){const k=s.key+dir;return k<0?{sec:'tasks',key:0}:k>2?{sec:'cold',key:0}:{sec:'types',key:k}}
+ if(s.sec==='cold'){const k=s.key+dir,N=bColdN();return k<0?{sec:'types',key:2}:k>=N?{sec:'month',key:t.slice(0,7)}:{sec:'cold',key:k}}
+ if(s.sec==='month')return dir<0?{sec:'cold',key:bColdN()-1}:{sec:'cust'};
+ if(s.sec==='settings')return dir<0?{sec:'cust'}:null;return null}
+function bLabel(n){if(!n)return'';if(n.sec==='day')return n.key===today()?'Today':bShort(n.key);return{focus:'Focus List',tasks:'Tasks',cold:'Cold Storage',month:'Calendar',cust:'Customers',settings:'Settings'}[n.sec]||(n.sec==='types'?BKT[2*n.key].k+' · '+BKT[2*n.key+1].k:'')}
+let bkRib=false;
 function bTabs(ph){const act=bs.sec==='types'?'t'+(2*bs.key+(ph&&bs.side==='R'?1:0)):bs.sec;
- const R=[['day','Today','Today','#ffb3a6'],['month','Month','Month','#a9d4f5'],...BKT.map((t,k)=>['t'+k,t.n.replace('Preventive Damage Control','PDC').replace('Damage Control','DC'),t.k,t.tc]),['cold','Cold Storage','Cold','#a8dcec']];
- const A=[['board','Focus List','Focus'],['travel','Calendar','Cal'],['customers','Customers','Cust'],['habits','Habits','Habits']];
- return`<nav class="b-tabs r">${R.map(([k,n,s,c])=>`<button type="button" class="b-tab${k===act||(k==='day'&&bs.sec==='day')?' on':''}${k==='cold'?' wide':''}" style="background:${c}" data-btab="${k}">${ph?s:n}</button>`).join('')}${A.slice(0,3).map(([v,n,s])=>`<button type="button" class="b-tab app" data-bapp="${v}">${s}</button>`).join('')}<button type="button" class="b-tab app" data-bapp="menu" aria-label="Settings">⚙</button></nav>
- <nav class="b-tabs l">${A.map(([v,n])=>`<button type="button" class="b-tab app" data-bapp="${v}">${n}</button>`).join('')}<button type="button" class="b-tab app gear" data-bapp="menu" aria-label="Settings">⚙</button></nav>`}
+ const R=[['day','Today','Today','#ffb3a6'],['focus','Focus List','Focus','#ffd0a6'],['tasks','Tasks','Tasks','#c9ecb8'],...BKT.map((t,k)=>['t'+k,t.n.replace('Preventive Damage Control','PDC').replace('Damage Control','DC'),t.k,t.tc]),['cold','Cold Storage','Cold','#a8dcec'],['month','Calendar','Cal','#a9d4f5'],['cust','Customers','Cust','#1e2a5a'],['settings','Settings','⚙','#1e2a5a']];
+ return`<button type="button" class="b-rib${bkRib?' on':''}" data-bkrib="1" aria-label="Bookmarks and go to date" title="Bookmarks">🔖</button>
+ <div class="b-goto-pop${bkRib?' on':''}"><label>📅 Go to date <input type="date" data-bgoto="1" value="${bs.sec==='day'?bs.key:today()}"></label></div>
+ <nav class="b-tabs r${bkRib?' on':''}" aria-hidden="${bkRib?'false':'true'}">${R.map(([k,n,s,c])=>`<button type="button" class="b-tab${k===act?' on':''}${c==='#1e2a5a'?' app':''}" style="background:${c}" data-btab="${k}" tabindex="${bkRib?0:-1}">${ph?s:n}</button>`).join('')}</nav>`}
 function renderBook(force){const el=$('#book');if(!el)return;el.hidden=false;
  const ae=document.activeElement;if(!force&&ae&&el.contains(ae)&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)){bPend=true;return}bPend=false;
  const ph=!bSpread(),S=bSpreadOf();if(!ph)bs.side='L';
  const jt=$('#bJText'),keepJ=jt&&jt.value;
- const rings=Array.from({length:24},(_,k)=>`<i style="top:${24+k*40}px"></i>`).join(''),holes=Array.from({length:24},(_,k)=>`<i style="top:${26+k*56}px"></i>`).join('');
- const pvL=S.pv,nxR=S.nx;
- el.className=(ph?'b-phone':'b-spread')+(bDir?' b-in':'');
- el.innerHTML=`<div class="b-book"><div class="b-pg b-L${ph&&bs.side==='R'?' b-hide':''}">${S.L}${bFoot('L',pvL,ph?'Page 2':'',ph?'Page 1 of 2 · '+S.fo:S.fo)}<span class="b-curl"></span></div><div class="b-spine">${rings}</div><div class="b-pg b-R${ph&&bs.side==='L'?' b-hide':''}">${S.R}${bFoot('R',ph?'Page 1':'',nxR,ph?'Page 2 of 2 · '+S.fo:S.fo)}<span class="b-curl"></span></div><div class="b-holes">${holes}</div></div>${bTabs(ph)}`;
- if(keepJ&&$('#bJText'))$('#bJText').value=keepJ;bDir=0}
-function bTurn(dir,mut){const el=$('#book');let g=null;
- if(el&&!el.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const ph=!bSpread(),p=ph?el.querySelector('.b-pg:not(.b-hide)'):el.querySelector(dir>0?'.b-R':'.b-L');
-  if(p){const r=p.getBoundingClientRect();g=p.cloneNode(true);g.classList.add('b-ghost',dir>0?'n':'p');g.removeAttribute('id');g.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));Object.assign(g.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'})}}
- mut();bDir=dir;renderBook(true);if(g){el.appendChild(g);const rm=()=>g.remove();g.addEventListener('animationend',rm);setTimeout(rm,900)}}
-function bMove(dir){const s=bs;
- if(s.sec==='day')return{sec:'day',key:bAdd(s.key,dir)};
- if(s.sec==='month')return{sec:'month',key:bAddM(s.key,dir)};
- if(s.sec==='types'){const k=s.key+dir;if(k<0)return{sec:'month',key:today().slice(0,7)};if(k>2)return{sec:'cold',key:0};return{sec:'types',key:k}}
- const k=s.key+dir;if(k<0)return{sec:'types',key:2};if(k>=bColdN())return null;return{sec:'cold',key:k}}
-function bNav(dir){const ph=!bSpread();
- if(ph&&dir>0&&bs.side==='L')return bTurn(1,()=>{bs.side='R'});
+ const rings=Array.from({length:26},(_,k)=>`<i style="top:${24+k*40}px"></i>`).join(''),holes=Array.from({length:24},(_,k)=>`<i style="top:${26+k*56}px"></i>`).join('');
+ const pv=bLabel(bMove(-1)),nx=bLabel(bMove(1)),fo=bLabel(bs.sec==='day'?{sec:'day',key:bs.key}:bs);
+ el.className=ph?'b-phone':'b-spread';
+ el.innerHTML=`<div class="b-book"><div class="b-pg b-L${ph&&bs.side==='R'?' b-hide':''}">${S.L}${bFoot('L',pv,ph?'Page 2':'',ph?'1 of 2 · '+fo:fo)}<span class="b-curl"></span></div><div class="b-spine">${rings}</div><div class="b-pg b-R${ph&&bs.side==='L'?' b-hide':''}">${S.R}${bFoot('R',ph?'Page 1':'',nx,ph?'2 of 2 · '+fo:fo)}<span class="b-curl"></span></div><div class="b-holes">${holes}</div></div>${bTabs(ph)}`;
+ if(keepJ&&$('#bJText'))$('#bJText').value=keepJ}
+// ---------- smooth page turn (Web Animations, transforms only) ----------
+const BKDUR=560,BKEASE='cubic-bezier(.33,.0,.2,1)';
+let bkBusy=false;
+function bkGhost(p,origin){const r=p.getBoundingClientRect(),g=p.cloneNode(true);g.classList.add('b-ghost');g.classList.remove('b-hide');g.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));
+ g.querySelectorAll('[data-bkclock]').forEach(x=>x.removeAttribute('data-bkclock'));Object.assign(g.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',transformOrigin:origin,transform:p.style.transform||''});
+ const sh=document.createElement('i');sh.className='b-shade';g.appendChild(sh);return g}
+function bTurn(dir,mut,a0){const el=$('#book');const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(!el||el.hidden||reduce||bkBusy){mut();renderBook(true);return}
+ const ph=!bSpread();bkBusy=true;const P='perspective(2200px) ';const done=[];
+ const vis=ph?el.querySelector('.b-pg:not(.b-hide)'):null;
+ if(ph){if(dir>0){const g=bkGhost(vis,'left center');mut();renderBook(true);el.appendChild(g);
+    done.push(g.animate([{transform:P+`rotateY(${a0||0}deg)`},{transform:P+'rotateY(-180deg)'}],{duration:BKDUR*(1-Math.abs(a0||0)/180)+120,easing:BKEASE,fill:'forwards'}),g.querySelector('.b-shade').animate([{opacity:Math.abs(a0||0)/90},{opacity:1}],{duration:BKDUR*.5,fill:'forwards'}))}
+  else{const old=bkGhost(vis,'left center');old.style.transform='';mut();renderBook(true);const np=el.querySelector('.b-pg:not(.b-hide)'),g=bkGhost(np,'left center');np.style.visibility='hidden';el.appendChild(old);el.appendChild(g);
+    const a=g.animate([{transform:P+'rotateY(-180deg)'},{transform:P+'rotateY(0deg)'}],{duration:BKDUR+80,easing:BKEASE,fill:'forwards'});g.querySelector('.b-shade').animate([{opacity:1},{opacity:0}],{duration:BKDUR+80,fill:'forwards'});
+    done.push(a);a.finished.then(()=>{np.style.visibility='';old.remove()})}}
+ else{const outP=el.querySelector(dir>0?'.b-R':'.b-L'),stayP=el.querySelector(dir>0?'.b-L':'.b-R');
+  const g1=bkGhost(outP,dir>0?'left center':'right center'),g0=bkGhost(stayP,'center');mut();renderBook(true);
+  const inP=el.querySelector(dir>0?'.b-L':'.b-R'),g2=bkGhost(inP,dir>0?'right center':'left center');inP.style.visibility='hidden';
+  el.appendChild(g0);el.appendChild(g1);el.appendChild(g2);g2.style.transform=P+`rotateY(${dir>0?90:-90}deg)`;
+  const h=BKDUR/2;
+  const a1=g1.animate([{transform:P+'rotateY(0deg)'},{transform:P+`rotateY(${dir>0?-90:90}deg)`}],{duration:h,easing:'cubic-bezier(.45,0,.9,.6)',fill:'forwards'});
+  g1.querySelector('.b-shade').animate([{opacity:0},{opacity:.9}],{duration:h,fill:'forwards'});
+  a1.finished.then(()=>{g1.remove();g0.remove();const a2=g2.animate([{transform:P+`rotateY(${dir>0?90:-90}deg)`},{transform:P+'rotateY(0deg)'}],{duration:h,easing:'cubic-bezier(.1,.4,.55,1)',fill:'forwards'});
+   g2.querySelector('.b-shade').animate([{opacity:.9},{opacity:0}],{duration:h,fill:'forwards'});a2.finished.then(()=>{inP.style.visibility='';g2.remove()})});
+  done.push(a1)}
+ Promise.all(done.map(a=>a.finished)).catch(()=>{}).then(()=>{setTimeout(()=>{el.querySelectorAll('.b-ghost').forEach(x=>{if(!x.getAnimations().some(a=>a.playState==='running'))x.remove()});bkBusy=false},ph&&dir<0?0:20)});
+ setTimeout(()=>{bkBusy=false;el.querySelectorAll('.b-ghost').forEach(x=>x.remove());el.querySelectorAll('.b-pg').forEach(p=>p.style.visibility='')},BKDUR*2+400)}
+function bkGoCust(){bkRib=false;view='customers';render();scrollTo(0,0)}
+function bNav(dir,a0){const ph=!bSpread();
+ if(ph&&dir>0&&bs.side==='L')return bTurn(1,()=>{bs.side='R'},a0);
  if(ph&&dir<0&&bs.side==='R')return bTurn(-1,()=>{bs.side='L'});
- const n=bMove(dir);if(!n){toast('Last page');return}bTurn(dir,()=>{bs={...n,side:dir>0?'L':'R'}})}
-function bGo(sec,key,side){bTurn(1,()=>{bs={sec,key,side:side||'L'}})}
+ const n=bMove(dir);if(!n){const p=$('#book .b-pg:not(.b-hide)');if(p){p.style.transition='transform .25s';p.style.transform='';}toast('Last page');return}
+ if(n.sec==='cust'){const p=$('#book .b-pg:not(.b-hide)');if(p)p.style.transform='';return bkGoCust()}
+ bTurn(dir,()=>{bs={...n,side:dir>0?'L':'R'}},a0)}
+function bGo(sec,key,side){bkRib=false;if(sec==='cust')return bkGoCust();const fwd=!(sec==='day'&&bs.sec==='day'&&key<bs.key);bTurn(fwd?1:-1,()=>{bs={sec,key,side:side||'L'}})}
 function bRedraw(){renderBook(true)}
+function bkOpenBook(sec,key){bkRib=false;bs={sec,key,side:'L'};view='book';render()}
+// customers screen keeps the old look; a small bar leads back into the book
+(function(){const b=document.createElement('div');b.id='bkBar';b.innerHTML='<button type="button" data-k="month">‹ Calendar</button><button type="button" data-k="day">📖 Today</button><button type="button" data-k="settings">Settings ›</button>';document.body.appendChild(b);
+ b.addEventListener('click',e=>{const k=(e.target.closest('[data-k]')||{}).dataset;if(!k||!k.k)return;bkOpenBook(k.k,k.k==='day'?today():k.k==='month'?today().slice(0,7):0)})})();
 // ---------- events ----------
 const bk=$('#book');
 bk.addEventListener('click',e=>{const q=s=>e.target.closest(s),D=bs.key;let b;
+ if(b=q('[data-bkrib]')){bkRib=!bkRib;return bRedraw()}
+ if(bkRib&&!q('.b-tabs')&&!q('.b-goto-pop')){bkRib=false;bRedraw();return}
  if(b=q('[data-bnav]'))return bNav(+b.dataset.bnav);
- if(b=q('[data-btab]')){const k=b.dataset.btab;if(k==='day')return bGo('day',today());if(k==='month')return bGo('month',today().slice(0,7));if(k==='cold')return bGo('cold',0);const n=+k.slice(1);return bGo('types',Math.floor(n/2),n%2?'R':'L')}
- if(b=q('[data-bapp]')){const v=b.dataset.bapp;if(v==='menu'){$('#menuBtn').click();return}view=v;if(v==='travel'&&typeof dlMon!=='undefined')dlMon=today().slice(0,7);render();scrollTo(0,0);return}
+ if(b=q('[data-btab]')){const k=b.dataset.btab;if(k==='day')return bGo('day',today());if(k==='month')return bGo('month',today().slice(0,7));if(['focus','tasks','cold','settings'].includes(k))return bGo(k,0);if(k==='cust')return bkGoCust();const n=+k.slice(1);return bGo('types',Math.floor(n/2),n%2?'R':'L')}
  if(b=q('[data-btoday]'))return bGo('day',today());
  if(b=q('[data-bmnow]'))return bGo('month',today().slice(0,7));
+ if(b=q('[data-bmm]')){const d=+b.dataset.bmm;return bTurn(d,()=>{bs.key=bAddM(bs.key,d)})}
+ if(b=q('[data-bkmm]')){bkMiniM=bAddM(bkMiniM,+b.dataset.bkmm);return bRedraw()}
  if(b=q('[data-bday]'))return bGo('day',b.dataset.bday);
  if(b=q('[data-bdone]')){toggleDone(b.dataset.bdone);return bRedraw()}
  if(b=q('[data-bview]'))return openView(b.dataset.bview);
- if(b=q('[data-bpromo]')){const id=b.dataset.bpromo;if(!canIn('focus'))return;const i=items.find(x=>x.id===id);if(!i)return;i.list='focus';i.top=false;save();toast('Moved to Focus List ('+openIn('focus').length+'/'+CAP+')');render();return bRedraw()}
+ if(b=q('[data-bkpo]')){if(typeof openPO==='function')openPO(b.dataset.bkpo);else openView(b.dataset.bkpo);return}
+ if(b=q('[data-bkp1]')){const i=items.find(x=>x.id===b.dataset.bkp1);if(!i)return;if(!i.top&&openIn('focus').filter(x=>x.top).length>=TOPCAP){toast('Only '+TOPCAP+' P1 topics at a time. Clear one first.');return}i.top=!i.top;save();return bRedraw()}
+ if(b=q('[data-bkcold]')){const i=items.find(x=>x.id===b.dataset.bkcold);if(!i||!confirm('Send "'+i.title+'" to Cold Storage?'))return;i.list='cold';i.top=false;save();toast('Sent to Cold Storage. Focus '+openIn('focus').length+'/'+CAP);return bRedraw()}
+ if(b=q('[data-bkset]')){const k=b.dataset.bkset;if(k==='menu')$('#menuBtn').click();else if(k==='sync'){const s=$('#syncBtn');if(s)s.click();setTimeout(bRedraw,1500)}else if(k==='csv'&&typeof dlCsv==='function'&&typeof dlHi==='function'&&dlHi()!==null){dlMon=today().slice(0,7);dlCsv(dlHi())}return}
+ if(b=q('[data-bpromo]')){const id=b.dataset.bpromo;if(!canIn('focus'))return;const i=items.find(x=>x.id===id);if(!i)return;i.list='focus';i.top=false;save();toast('Moved to Focus List ('+openIn('focus').length+'/'+CAP+')');return bRedraw()}
  if(b=q('[data-bcall]')){const k=+b.dataset.bcall;bPut(D,x=>{x.calls=x.calls||[];if(x.calls[k])x.calls[k].done=!x.calls[k].done});return bRedraw()}
  if(b=q('[data-bcallx]')){const k=+b.dataset.bcallx;bPut(D,x=>{(x.calls||[]).splice(k,1)});return bRedraw()}
  if(b=q('[data-bgoal]')){const k=+b.dataset.bgoal;bPut(D,x=>{x.goals=x.goals||[];if(x.goals[k])x.goals[k].done=!x.goals[k].done});return bRedraw()}
@@ -173,11 +259,16 @@ function bSetLog(k,ch){const h=H.habits[k];if(!h)return;const D=bs.key,now=Date.
  if(ch.type!==undefined&&cur.type===ch.type&&!('place' in ch))n.type='';
  h.log[D]=n;if(D<=today()){const on=['local','out','wo'].includes(n.type)?1:0;if((h.days[D]?1:0)!==on){h.days[D]=on;h.ts[D]=now}}
  H.updatedAt=now;hsave();bRedraw()}
-bk.addEventListener('change',e=>{const s=e.target.closest('[data-bdlm]');if(s){bSetLog(+s.dataset.bdlm,{type:s.value});return}
+bk.addEventListener('change',e=>{const g=e.target.closest('[data-bgoto]');if(g){if(g.value){const v=g.value;g.blur();bGo('day',v)}return}
+ const s=e.target.closest('[data-bdlm]');if(s){bSetLog(+s.dataset.bdlm,{type:s.value});return}
+ const idr=e.target.closest('[data-bkid]');if(idr&&typeof idSlots==='function'){const k=+idr.dataset.bkid,sl=idSlots(),row=idr.closest('.b-id');sl[k]={date:row.querySelector('.b-iddate').value,text:row.querySelector('.b-idtext').value.trim()};idSave(sl);return}
+ const hb=e.target.closest('[data-bkhab]');if(hb){const h=H.habits[+hb.dataset.bkhab],v=hb.value.trim();if(h&&v&&v!==h.name){h.name=v;H.updatedAt=Date.now();hsave();toast('Habit renamed')}return}
  const c=e.target.closest('[data-bcust]');if(c){const v=c.value.trim(),cur=bLog(bs.key);if((cur&&cur.place||'')!==v){c.blur();bSetLog(+c.dataset.bcust,{place:v})}}});
-bk.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const a=e.target.closest('[data-badd]'),c=e.target.closest('[data-bcust]');if(c){e.preventDefault();c.blur();return}if(!a)return;e.preventDefault();
+bk.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const a=e.target.closest('[data-badd]'),c=e.target.closest('[data-bcust],[data-bkid],[data-bkhab]');if(c){e.preventDefault();c.blur();return}if(!a)return;e.preventDefault();
  const v=a.value.trim(),D=bs.key,kind=a.dataset.badd;if(!v)return;a.value='';a.blur();
  if(kind==='task'){if(add(v,'todo')){const i=items[items.length-1];i.due=D;save()}}
+ else if(kind==='todo'){const sel=a.parentNode.querySelector('.b-tsel'),tg=sel&&sel.value;if(add(v,'todo')&&tg){const i=items[items.length-1];if(!i.tags.includes(tg))i.tags.push(tg);save()}}
+ else if(kind==='focus')add(v,'focus');
  else if(kind==='cold')add(v,'cold');
  else if(kind==='type'){if(add(v,'todo')){const i=items[items.length-1];const tg=a.dataset.btag;if(tg&&!i.tags.includes(tg))i.tags.push(tg);save()}}
  else if(kind==='call')bPut(D,x=>{(x.calls=x.calls||[]).push({t:v,done:false})});
@@ -188,11 +279,21 @@ let bNoteT=null;
 bk.addEventListener('input',e=>{const n=e.target.closest('[data-bnote]');if(!n)return;const f=n.dataset.bnote,v=n.value,D=bs.key;clearTimeout(bNoteT);bNoteT=setTimeout(()=>bPut(D,x=>{x[f]=v}),700)});
 bk.addEventListener('focusout',e=>{const n=e.target.closest('[data-bnote]');if(n){clearTimeout(bNoteT);const f=n.dataset.bnote,v=n.value,D=bs.key;if((bGet(D)[f]||'')!==v)bPut(D,x=>{x[f]=v})}
  setTimeout(()=>{if(bPend&&view==='book'&&!(document.activeElement&&bk.contains(document.activeElement)&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)))renderBook(true)},50)});
+// swipe that follows the finger (phone): the page rotates with the drag, then completes or springs back
 let bTX=null;
-bk.addEventListener('touchstart',e=>{if(e.touches.length!==1){bTX=null;return}const t=e.touches[0];bTX={x:t.clientX,y:t.clientY,ts:Date.now(),f:/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)}},{passive:true});
-bk.addEventListener('touchend',e=>{if(!bTX||bTX.f)return;const t=e.changedTouches[0],dx=t.clientX-bTX.x,dy=t.clientY-bTX.y;bTX=null;if(Math.abs(dx)>55&&Math.abs(dx)>1.6*Math.abs(dy))bNav(dx<0?1:-1)},{passive:true});
+bk.addEventListener('touchstart',e=>{if(e.touches.length!==1||bkBusy){bTX=null;return}const t=e.touches[0];bTX={x:t.clientX,y:t.clientY,ts:performance.now(),f:/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||!!e.target.closest('.b-tabs,.b-goto-pop'),dir:0,p:null}},{passive:true});
+bk.addEventListener('touchmove',e=>{if(!bTX||bTX.f)return;const t=e.touches[0],dx=t.clientX-bTX.x,dy=t.clientY-bTX.y;
+ if(!bTX.dir){if(Math.abs(dx)<10&&Math.abs(dy)<10)return;if(Math.abs(dy)>Math.abs(dx)){bTX.f=true;return}bTX.dir=dx<0?1:-1;bTX.p=bSpread()?bk.querySelector(dx<0?'.b-R':'.b-L'):bk.querySelector('.b-pg:not(.b-hide)');if(bTX.p){bTX.p.style.willChange='transform';bTX.p.style.transition='none';bTX.p.style.transformOrigin=bTX.dir>0?'left center':'right center';bTX.p.style.zIndex=6}}
+ if(!bTX.p)return;const w=bTX.p.offsetWidth||400;bTX.dx=dx;
+ if(bTX.dir>0){const a=Math.max(-170,Math.min(0,dx/w*180));bTX.a=a;bTX.p.style.transform=`perspective(2200px) rotateY(${a}deg)`}
+ else{const a=Math.min(40,Math.max(0,dx/w*60));bTX.a=a;bTX.p.style.transform=`perspective(2200px) rotateY(${a}deg)`}},{passive:true});
+bk.addEventListener('touchend',e=>{if(!bTX)return;const T=bTX;bTX=null;if(T.f||!T.dir||!T.p)return;const dt=performance.now()-T.ts,dx=T.dx||0,w=T.p.offsetWidth||400,fast=Math.abs(dx)/dt>.5;
+ const go=(Math.abs(dx)>w*.22||(fast&&Math.abs(dx)>30))&&Math.sign(-dx)===T.dir;
+ if(go){if(T.dir>0){const a=T.a||0;bNav(1,a)}else{T.p.style.transform='';T.p.style.zIndex='';bNav(-1)}}
+ else{T.p.style.transition='transform .28s cubic-bezier(.2,.8,.2,1)';T.p.style.transform='perspective(2200px) rotateY(0deg)';setTimeout(()=>{if(T.p){T.p.style.transition='';T.p.style.transform='';T.p.style.zIndex='';T.p.style.willChange=''}},300)}},{passive:true});
+bk.addEventListener('touchcancel',()=>{if(bTX&&bTX.p){bTX.p.style.transform='';bTX.p.style.zIndex=''}bTX=null},{passive:true});
 document.addEventListener('keydown',e=>{if(view!=='book'||document.querySelector('dialog[open]')||document.documentElement.classList.contains('locked'))return;const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;
- if(e.key==='ArrowRight'){e.preventDefault();bNav(1)}else if(e.key==='ArrowLeft'){e.preventDefault();bNav(-1)}});
+ if(e.key==='ArrowRight'){e.preventDefault();bNav(1)}else if(e.key==='ArrowLeft'){e.preventDefault();bNav(-1)}else if(e.key==='Escape'&&bkRib){bkRib=false;bRedraw()}else if(e.key==='b'||e.key==='B'){bkRib=!bkRib;bRedraw()}});
 let bWasSpread=bSpread();addEventListener('resize',()=>{const s=bSpread();if(s!==bWasSpread){bWasSpread=s;if(view==='book')renderBook(true)}});
 let bLastDay=today();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;const t=today();if(t!==bLastDay){bLastDay=t;if(view==='book'){bs={sec:'day',key:t,side:'L'};renderBook()}}});

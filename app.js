@@ -42,6 +42,7 @@ function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','
 // v93: reversed: Calendar tab shows the month grid only (list view and toggle removed).
 // v94: light theme; calendar grid filled by travel type (Out station blue, Local green, softer Office/WO/Holiday/Leave) with a legend.
 // v95: Dashboard mini month uses the same travel-type fills.
+// v98: the whole app is a book of linear pages (Day, Focus List, Tasks, task types, Cold Storage, Calendar, Settings); bookmarks hidden until 🔖; Go to date; smooth page turns. Only Customer Universe keeps the old screen.
 // v97: Journal book: opens on today's Day page (spread on desktop, one page at a time on phone, page-turn); Month, task-type and Cold Storage pages; day-page fields in meta.book (additive). Focus List, Calendar, Customers, Habits unchanged.
 // v96: board type groups are dropdowns, collapsed until tapped; open/closed remembered in localStorage only.
 const STAGES=['Cold calls','Customer inquiry / Product pitch','Data sheet submission','Technical review','Quote submission','Purchase process','Negotiations','PO issuance','Delivery','Installation','Payment'];
@@ -86,7 +87,8 @@ const todoRank=i=>(isOver(i)?0:10)+(i.important&&i.urgent?0:i.important?1:i.urge
 const todoSort=(a,b)=>todoRank(a)-todoRank(b)||(a.due||'9999').localeCompare(b.due||'9999')||a.created-b.created;
 function render(){
  legacyMove();v65mig();v73merge();v79drop();if(typeof fmigrate==='function')fmigrate();
- document.body.classList.toggle('bookv',view==='book');const bkEl=document.getElementById('book');if(bkEl&&view!=='book')bkEl.hidden=true;
+ if(view!=='book'&&view!=='customers')view='book';
+ document.body.classList.toggle('bookv',view==='book');document.body.classList.toggle('custv',view==='customers');const bkEl=document.getElementById('book');if(bkEl&&view!=='book')bkEl.hidden=true;
  if(view==='book'){if(typeof renderBook==='function')renderBook();return}
  if(!VIS.includes(view)&&view!=='habits'&&view!=='travel'&&view!=='customers')view='board';
  const flv=false;
@@ -265,7 +267,7 @@ function nextQuote(){qi=(qi+1)%QUOTES.length;showQuote()}
 $('#quote').addEventListener('click',nextQuote);$('#quote').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();nextQuote()}});
 function greet(){const d=new Date(),h=d.getHours();$('#greet').textContent=(h<5?'Good night':h<12?'Good morning':h<17?'Good afternoon':'Good evening')+', sir';
  $('#dateLine').innerHTML=esc(d.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'}))+'<span class="tagl"> · One mind. One target.</span>'}
-const APPV='v97';$('#appVer').textContent=APPV;greet();showQuote();
+const APPV='v98';$('#appVer').textContent=APPV;greet();showQuote();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 render();
