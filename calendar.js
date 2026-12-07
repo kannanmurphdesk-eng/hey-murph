@@ -1,7 +1,7 @@
 'use strict';
 // ===== Travel calendar (Habits › Travel): month grid of the out duty day log + tasks due per day. UI only: reads habit log and task `due`, writes through dlOpen / mk / toggleDone / openEdit.
 const CALC={local:'#15803d',out:'#1d4ed8',office:'#64748b',hol:'#db2777',leave:'#d97706',wo:'#7c3aed'}; // v94 light theme: Out station deep blue, Local green
-const calIso=dt=>new Date(dt-dt.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const calIso=dt=>(dt instanceof Date?dt:new Date(dt)).toLocaleDateString('en-CA',{timeZone:'Asia/Calcutta'});
 const calLog=d=>{const i=dlHi();if(i===null)return null;const e=(H.habits[i].log||{})[d];return e&&!e.del?e:null};
 const calDue=d=>items.filter(x=>x.due===d);
 let calV='grid'; // v93: month grid only (list view and toggle removed) // Grid | List (full month either way)

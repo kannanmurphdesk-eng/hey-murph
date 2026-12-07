@@ -15,7 +15,10 @@ const $=s=>document.querySelector(s);
 function load(){try{return JSON.parse(localStorage.getItem(KEY))||[]}catch(e){return[]}}
 function save(){localStorage.setItem(KEY,JSON.stringify(items))}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const IST='Asia/Calcutta';
+const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:IST});
+const istDay=(dt,n=0)=>{const x=dt instanceof Date?new Date(dt.getTime()):new Date();if(n)x.setTime(x.getTime()+n*864e5);return x.toLocaleDateString('en-CA',{timeZone:IST})};
+const istAdd=(d,n)=>{const x=new Date(d+'T12:00:00+05:30');x.setTime(x.getTime()+n*864e5);return x.toLocaleDateString('en-CA',{timeZone:IST})};
 const openIn=l=>items.filter(i=>!i.done&&i.list===l);
 const isOver=i=>!i.done&&i.due&&i.due<today();
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2800)}
@@ -42,6 +45,7 @@ function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','
 // v93: reversed: Calendar tab shows the month grid only (list view and toggle removed).
 // v94: light theme; calendar grid filled by travel type (Out station blue, Local green, softer Office/WO/Holiday/Leave) with a legend.
 // v95: Dashboard mini month uses the same travel-type fills.
+// v99f: The Today/Yesterday/Tomorrow label is only on those three Day pages. Jump controls say “Back to today”, not “Today”. Dates use Asia/Calcutta, not UTC. Mini-calendar highlights only the current local date.
 // v99e: Notes for tomorrow carry to the next day's Today's tasks (ticks only on D+1). Day folds replace yesterday/tomorrow chips. Yesterday/Today/Tomorrow labels only for those three dates. Cold Storage is a journal of text entries.
 // v99d: Day and book boxes default to a clean reading view; ✎ opens edit view for that box. Boxes grow with content (no clipping). Phone: the page half scrolls; up/down swipe between halves only at the scroll ends.
 // v99c: Day page starts blank except Pending (auto overdue) and Today's events (calendar + Day log). Days are the swipe/←→ flow (including tomorrow). Phone: right page slides up from below. Other sections open from bookmarks.
@@ -166,7 +170,7 @@ $('#tagBox').innerHTML+=TAGS.map(t=>`<label style="--c:${TC[t]}"><input type="ch
 const HKEY='heymurph.habits.v1',HCOL=['#ff8a3d','#2fd3e0'];
 function hload(){try{const h=JSON.parse(localStorage.getItem(HKEY));if(h&&Array.isArray(h.habits))return h}catch(e){}return{habits:[{name:'Habit 1',color:HCOL[0],days:{}},{name:'Habit 2',color:HCOL[1],days:{}}]}}
 let H=hload();const hsave=()=>localStorage.setItem(HKEY,JSON.stringify(H));
-const dAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const dAgo=n=>istAdd(today(),-n);
 const hoff=(h,d)=>!!(h.dl&&h.log&&h.log[d]&&!h.log[d].del&&['hol','leave','office'].includes(h.log[d].type)&&!h.days[d]);
 function hstats(h){let cur=0;let n=h.days[dAgo(0)]||hoff(h,dAgo(0))?0:1;for(let g=0;g<400;g++){const d=dAgo(n);if(h.days[d])cur++;else if(!hoff(h,d))break;n++}
  const ks=Object.keys(h.days).filter(k=>h.days[k]).sort();let best=0,run=0,prev=null;
@@ -271,7 +275,7 @@ function nextQuote(){qi=(qi+1)%QUOTES.length;showQuote()}
 $('#quote').addEventListener('click',nextQuote);$('#quote').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();nextQuote()}});
 function greet(){const d=new Date(),h=d.getHours();$('#greet').textContent=(h<5?'Good night':h<12?'Good morning':h<17?'Good afternoon':'Good evening')+', sir';
  $('#dateLine').innerHTML=esc(d.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'}))+'<span class="tagl"> · One mind. One target.</span>'}
-const APPV='v99e';$('#appVer').textContent=APPV;greet();showQuote();
+const APPV='v99f';$('#appVer').textContent=APPV;greet();showQuote();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 render();
