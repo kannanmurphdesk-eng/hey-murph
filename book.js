@@ -2,7 +2,8 @@
 // ===== v98: The whole app is a book (linear pages). Only Customer Universe keeps the old screen. =====
 // v97 introduced Day / Month / task-type / Cold Storage pages.
 // UI over existing data (items, habits day log, journal, meta.importantDates).
-// v99: Day page boxes have free write-in lines stored per day in meta.book (Top 3, today's/pending extras, calls, events, notes). Auto-filled tasks and calendar events still show above the write-ins. Top 3 is not auto-filled from the Focus List.
+// v99c: Day page starts blank (only Pending and Today's events auto-fill). Swipe/←→ move through days (including tomorrow). On phone the right page slides up from below (↑↓); other sections open from bookmarks.
+// v99: Day page boxes have free write-in lines stored per day in meta.book (Top 3, today's/pending extras, calls, events, notes).
 // New day-page fields are additive in meta.book.d[key] (key = YYYY-MM-DD or YYYY-MM): {calls:[{t,done}], notes, tmr, ev:[{tm,t,done}], goals:[{t,done}], pri:[{t,done}×3], tdy:[{t,done}], pend:[{t,done}], updatedAt}.
 if(!TAGS.includes('thankless')){TAGS.push('thankless');TC.thankless='#a98bf0'}
 const BKT=[
@@ -34,7 +35,6 @@ const bLN={focus:'Focus',todo:'To do',cold:'Cold'};
 
 function bPri(D){return[0,1,2].map(k=>{const e=(bGet(D).pri||[])[k];return e&&typeof e==='object'?{t:e.t||'',done:!!e.done}:{t:'',done:false}})}
 function bPriPut(D,k,ch){bPut(D,x=>{const p=bPri(D).map(e=>({t:e.t,done:e.done}));Object.assign(p[k],ch);x.pri=p})}
-let bkPriPick=null;
 const bList=a=>(a||[]).filter(e=>e&&typeof e==='object').map(e=>({t:e.t||'',done:!!e.done,...(e.tm!=null?{tm:e.tm||''}:{})}));
 function bListPut(D,key,k,ch){bPut(D,x=>{const a=bList(x[key]);if(!a[k])return;Object.assign(a[k],ch);x[key]=a})}
 function bFreeLn(key,k,e,extra=''){return`<div class="b-ln${e.done?' dn':''}">${bCb(e.done,`data-bfree="${key}" data-bi="${k}"`)}<input class="b-add" data-bfreet="${key}" data-bi="${k}" value="${esc(e.t)}" maxlength="200" enterkeyhint="done" aria-label="Line ${k+1}">${extra}${e.t?`<button type="button" class="b-x" data-bfrex="${key}" data-bi="${k}" aria-label="Clear">×</button>`:''}</div>`}
@@ -47,21 +47,17 @@ function bItem(i,extra=''){const tg=(i.tags||[]).map(t=>BKSHORT[t]).filter(Boole
 const bBlank=n=>Array.from({length:Math.max(0,n)},()=>`<div class="b-ln blank"><span class="b-cb nb"></span><span class="t">&nbsp;</span></div>`).join('');
 const bAddLn=(kind,ph,extra='')=>`<div class="b-ln"><span class="b-cb nb"></span><input class="b-add" data-badd="${kind}" ${extra} placeholder="${esc(ph)}" maxlength="200" enterkeyhint="done"></div>`;
 const bDots=d=>{const w=new Date(d+'T12:00').getDay();return`<span class="b-dots">${'SMTWTFS'.split('').map((x,k)=>`<u class="${k===w?'on':''}">${x}</u>`).join('')}</span>`};
-function bFoot(side,pv,nx,fo){return`<div class="b-ft"><span class="b-pgn b-pv${pv?'':' off'}" data-bnav="-1">‹ ${esc(pv||'')}</span><span class="fo">${esc(fo)}</span><span class="b-pgn b-nx${nx?'':' off'}" data-bnav="1">${esc(nx||'')} ›</span></div>`}
 // ---------- Day ----------
 function bDay(D){const t=today(),lg=bLog(D),dd=bGet(D),h=bLogH();
  const hd=`<div class="b-hd"><div class="b-title">Daily Planner<small>Hey Murph · Day page</small></div><div class="b-date"><span>Date:</span> <b>${bLong(D)}</b>${D!==t?'<button type="button" class="b-today" data-btoday="1">Today</button>':''}<br><span class="b-clock" data-bkclock="1">${bkTime()}</span><label class="b-goto" title="Go to date">📅<input type="date" data-bgoto="1" value="${D}" aria-label="Go to date"></label>${bDots(D)}</div></div>`;
  let ev='';for(const x of(typeof idOn==='function'?idOn(D):[]))ev+=`<div class="b-ev"><time>★</time><span class="t">${esc(x.text||'Important date')}</span></div>`;
  if(lg&&(lg.type||lg.place||lg.plan))ev+=`<div class="b-ev"><time>${esc((lg.type&&typeof dlName==='function'&&dlName(lg.type))||'Note')}</time><span class="t">${esc([lg.place,lg.plan||lg.act].filter(Boolean).join(' · ')||'Day log')}</span></div>`;
  bList(dd.ev).forEach((x,k)=>{ev+=`<div class="b-ev${x.done?' dn':''}">${bCb(x.done,`data-bfree="ev" data-bi="${k}"`)}<time>${esc(x.tm||'•')}</time><input class="b-add" data-bfreet="ev" data-bi="${k}" value="${esc(x.t)}" maxlength="200" enterkeyhint="done" aria-label="Event ${k+1}"><button type="button" class="b-x" data-bfrex="ev" data-bi="${k}" aria-label="Clear">×</button></div>`});
- const due=items.filter(x=>x.list!=='focus'&&x.due===D&&!x.deleted&&!FLOWV.includes(x.list));
  const events=bCard('sky','Today’s events <em>Hey Murph calendar · or write one</em>',(ev||'')+bAddLn('ev','+ add event, e.g. 10:00 Call NITC'));
  const pri=bPri(D),phs=['first priority — write anything','second priority — write anything','third priority — write anything'];
- const openPick=bOpen().filter(x=>!FLOWV.includes(x.list)).sort((a,b)=>((a.due&&a.due<D)?0:1)-((b.due&&b.due<D)?0:1)||(a.due||'9').localeCompare(b.due||'9')||(a.title||'').localeCompare(b.title||''));
- const topLines=pri.map((p,k)=>{const menu=bkPriPick===k?`<div class="b-pri-menu" role="listbox">${openPick.length?openPick.slice(0,24).map(i=>`<button type="button" class="b-pri-opt" data-bpickset="${k}" data-bpickid="${i.id}">${esc(i.title)}</button>`).join(''):'<div class="b-mut">No open tasks to pick.</div>'}</div>`:'';
-  return`<div class="b-ln b-pri${p.done?' dn':''}"><span class="b-fn">${k+1}</span>${bCb(p.done,`data-bpri="${k}"`)}<input class="b-add" data-bprit="${k}" value="${esc(p.t)}" placeholder="${phs[k]}" maxlength="200" enterkeyhint="done" aria-label="Priority ${k+1}"><button type="button" class="b-pri-btn${bkPriPick===k?' on':''}" data-bpick="${k}" title="Pick from tasks" aria-label="Pick from tasks">▾</button>${p.t?`<button type="button" class="b-x" data-bprix="${k}" aria-label="Clear">×</button>`:''}${menu}</div>`}).join('');
- const top=bCard('salmon'+(bkPriPick!==null?' pri-open':''),'Top 3 priorities <em>write anything · or pick from tasks</em>',topLines,true);
- const todayL=bCard('sage','Today’s tasks <em>due today, plus anything you write</em>',due.sort((a,b)=>(a.done-b.done)||(a.created-b.created)).map(x=>bItem(x)).join('')+bFreeBlock('tdy',dd.tdy,'+ write a task for this day'),true);
+ const topLines=pri.map((p,k)=>`<div class="b-ln b-pri${p.done?' dn':''}"><span class="b-fn">${k+1}</span>${bCb(p.done,`data-bpri="${k}"`)}<input class="b-add" data-bprit="${k}" value="${esc(p.t)}" placeholder="${phs[k]}" maxlength="200" enterkeyhint="done" aria-label="Priority ${k+1}">${p.t?`<button type="button" class="b-x" data-bprix="${k}" aria-label="Clear">×</button>`:''}</div>`).join('');
+ const top=bCard('salmon','Top 3 priorities <em>write anything</em>',topLines,true);
+ const todayL=bCard('sage','Today’s tasks <em>write anything</em>',bFreeBlock('tdy',dd.tdy,'+ write a task for this day'),true);
  const pen=items.filter(x=>!x.done&&!x.deleted&&x.due&&x.due<D&&x.list!=='focus'&&!FLOWV.includes(x.list)).sort((a,b)=>a.due.localeCompare(b.due));
  const days=d=>Math.round((new Date(D+'T12:00')-new Date(d+'T12:00'))/864e5);
  const pend=bCard('peach','Pending tasks <em>overdue / carried over, plus anything you write</em>',pen.map(x=>bItem(x,`<span class="b-tag red">${days(x.due)}d over</span>`)).join('')+bFreeBlock('pend',dd.pend,'+ write a pending item'),true);
@@ -73,8 +69,7 @@ function bDay(D){const t=today(),lg=bLog(D),dd=bGet(D),h=bLogH();
    <div class="b-hb"><span class="nm">Remarks</span><input class="b-cust" data-bplan="${k}" value="${esc(lg&&lg.plan||'')}" placeholder="note about the day — write anything" maxlength="200" enterkeyhint="done"></div>`}
   else hb+=`<div class="b-hb"><span class="nm">${esc(x.name||'Habit')}</span>${bCb(!!(x.days||{})[D],`data-bhab="${k}"`)}<span class="b-mut">${(x.days||{})[D]?'done':'tick when done'}</span></div>`});
  const habits=bCard('mint','Habits',hb||'<div class="b-empty">No habits yet.</div>');
- const y=bGet(bAdd(D,-1)).tmr;
- const notes=`<div class="b-row g">${bCard('butter','Notes',`${y?`<div class="b-from">From yesterday: ${esc(y)}</div>`:''}<textarea class="b-ruled" data-bnote="notes" placeholder="write…">${esc(dd.notes||'')}</textarea>`,true)}${bCard('pink','Notes for tomorrow',`<textarea class="b-ruled" data-bnote="tmr" placeholder="for tomorrow…">${esc(dd.tmr||'')}</textarea>`,true)}</div>`;
+ const notes=`<div class="b-row g">${bCard('butter','Notes <em>write anything</em>',`<textarea class="b-ruled" data-bnote="notes" placeholder="write…">${esc(dd.notes||'')}</textarea>`,true)}${bCard('pink','Notes for tomorrow <em>write anything</em>',`<textarea class="b-ruled" data-bnote="tmr" placeholder="for tomorrow…">${esc(dd.tmr||'')}</textarea>`,true)}</div>`;
  const je=J.filter(e=>jday(e.created)===D).sort((a,b)=>a.created-b.created);
  const jl=je.map(e=>`<div class="b-je" data-bj="${e.id}"><span class="jb"><button type="button" data-bjt="${e.id}">✓ task</button><button type="button" data-bjn="${e.id}">📝 note</button></span><span class="jt">${jtime(e.created)}</span>${e.type?`<span class="b-tag">${esc(e.type)}</span> `:''}<span class="jx">${esc(jtitle(e))}</span></div>`).join('');
  const journal=bCard('ice','Journal <em>capture</em>',`${jl}<div class="b-cap"><textarea class="b-ruled" id="bJText" placeholder="capture a thought, idea or decision…"></textarea><div class="b-capbar"><button type="button" class="b-btn" data-bjsave="1">Save to journal</button></div></div>`,true);
@@ -166,20 +161,31 @@ function bkSettings(){const sl=($('#syncLine')||{}).textContent||'Sync status un
  const hab=bCard('mint','Habits <em>rename here; tick them on the Day page</em>',(H.habits||[]).map((h,k)=>`<div class="b-ln"><span class="b-fn">${k+1}</span><input class="b-add" data-bkhab="${k}" value="${esc(h.name||'')}" maxlength="40" enterkeyhint="done">${h.dl?'<span class="b-tag navy">Day log</span>':''}</div>`).join(''));
  const tr=bCard('peach','Travel data',`<div class="b-mut">Day log types and customers for the month shown on the Calendar page.</div><div class="b-btns"><button type="button" class="b-btn" data-bkset="csv">Export month CSV</button></div>`);
  const L=hd+sync+hab+tr;
- const order=bCard('butter','Book order <em>swipe or use ‹ › to move</em>',['Day pages (earlier days before Today)','Today','Focus List','Tasks','DC · PDC','Overdue · Necessary','Quick Win · Thankless','Cold Storage','Calendar (month)','Customer Universe','Settings'].map((x,k)=>`<div class="b-ln"><span class="b-fn">${k+1}</span><span class="t">${x}</span></div>`).join(''),true);
- const how=bCard('lav','Moving around',`<div class="b-mut">🔖 top-right shows the bookmarks and Go to date. Swipe (phone) or ← → keys (computer) turn pages. Future days: tap a date on the Calendar or the small calendar on the Day page.</div>`);
+ const order=bCard('butter','The day flow',`<div class="b-mut">The book itself is your days. Swipe left or right (phone) or press ← → (computer) to go to yesterday or tomorrow — future days included. On the phone, swipe up to bring that day’s other page up from below (habits, notes, journal), and swipe down to go back. Scrolling inside a card still just scrolls the card.</div>`);
+ const how=bCard('lav','Bookmarks for the rest',`<div class="b-mut">Focus List, Tasks, the type pages, Cold Storage, Calendar, Customer Universe and Settings open from the 🔖 bookmark ribbon (or the B key on a computer). Each of those pages has a Today button to return to today’s Day page. Open a date from the Calendar, the small month, or Go to date, and you land on that day in the flow.</div>`);
  return{L,R:order+how}}
 // ---------- linear frame ----------
 function bSpreadOf(){const s=bs;if(s.sec==='day')return bDay(s.key);if(s.sec==='focus')return bkFocus();if(s.sec==='tasks')return bkTasks();if(s.sec==='month')return bMonth(s.key);if(s.sec==='types')return bTypes(s.key);if(s.sec==='settings')return bkSettings();s.key=Math.min(s.key,bColdN()-1);return bCold(s.key)}
-function bMove(dir,s){s=s||bs;const t=today();
- if(s.sec==='day')return dir<0?{sec:'day',key:bAdd(s.key,-1)}:s.key<t?{sec:'day',key:bAdd(s.key,1)}:{sec:'focus',key:0};
- if(s.sec==='focus')return dir<0?{sec:'day',key:t}:{sec:'tasks',key:0};
- if(s.sec==='tasks')return dir<0?{sec:'focus',key:0}:{sec:'types',key:0};
- if(s.sec==='types'){const k=s.key+dir;return k<0?{sec:'tasks',key:0}:k>2?{sec:'cold',key:0}:{sec:'types',key:k}}
- if(s.sec==='cold'){const k=s.key+dir,N=bColdN();return k<0?{sec:'types',key:2}:k>=N?{sec:'month',key:t.slice(0,7)}:{sec:'cold',key:k}}
- if(s.sec==='month')return dir<0?{sec:'cold',key:bColdN()-1}:{sec:'cust'};
- if(s.sec==='settings')return dir<0?{sec:'cust'}:null;return null}
 function bLabel(n){if(!n)return'';if(n.sec==='day')return n.key===today()?'Today':bShort(n.key);return{focus:'Focus List',tasks:'Tasks',cold:'Cold Storage',month:'Calendar',cust:'Customers',settings:'Settings'}[n.sec]||(n.sec==='types'?BKT[2*n.key].k+' · '+BKT[2*n.key+1].k:'')}
+function bDayLab(D){const t=today();if(D===t)return'Today';if(D===bAdd(t,-1))return'Yesterday';if(D===bAdd(t,1))return'Tomorrow';return bShort(D)}
+function bFeet(ph){const todayB='<span class="b-pgn" data-btoday="1">📖 Today</span>';
+ const pgn=(attr,lab,off)=>`<span class="b-pgn${off?' off':''}" ${attr}>${lab}</span>`;
+ const fo=t=>`<span class="fo">${t}</span>`;
+ if(bs.sec==='day'){const D=bs.key,pv=bDayLab(bAdd(D,-1)),nx=bDayLab(bAdd(D,1)),lab=bDayLab(D);
+  if(ph)return{L:`<div class="b-ft">${pgn('data-bnav="-1"','‹ '+pv)}${fo(`<button type="button" class="b-vnav" data-bside="1" aria-label="Other side of this day">↑</button> ${lab}`)}${pgn('data-bnav="1"',nx+' ›')}</div>`,
+               R:`<div class="b-ft">${pgn('data-bside="-1"','↓ Page 1')}${fo(lab)}${pgn('data-bnav="1"',nx+' ›')}</div>`};
+  return{L:`<div class="b-ft">${pgn('data-bnav="-1"','‹ '+pv)}${fo(lab)}<span class="b-pgn off"></span></div>`,
+         R:`<div class="b-ft"><span class="b-pgn off"></span>${fo(lab)}${pgn('data-bnav="1"',nx+' ›')}</div>`}}
+ const lab=bLabel(bs)||'';
+ if(bs.sec==='cold'){const N=bColdN(),k=bs.key,pv=k>0?'Prev':'' ,nx=k<N-1?'Next':'';
+  if(ph)return{L:`<div class="b-ft">${k>0?pgn('data-bcold="-1"','‹ Prev'):todayB}${fo(`<button type="button" class="b-vnav" data-bside="1" aria-label="Other side">↑</button> ${lab}`)}${k<N-1?pgn('data-bcold="1"','Next ›'):todayB}</div>`,
+               R:`<div class="b-ft">${pgn('data-bside="-1"','↓ Page 1')}${fo(lab)}${todayB}</div>`};
+  return{L:`<div class="b-ft">${k>0?pgn('data-bcold="-1"','‹ Prev'):todayB}${fo(lab)}<span class="b-pgn off"></span></div>`,
+         R:`<div class="b-ft"><span class="b-pgn off"></span>${fo(lab)}${k<N-1?pgn('data-bcold="1"','Next ›'):todayB}</div>`}}
+ if(ph)return{L:`<div class="b-ft">${todayB}${fo(`<button type="button" class="b-vnav" data-bside="1" aria-label="Other side">↑</button> ${lab}`)}<span class="b-pgn off"></span></div>`,
+              R:`<div class="b-ft">${pgn('data-bside="-1"','↓ Page 1')}${fo(lab)}${todayB}</div>`};
+ return{L:`<div class="b-ft">${todayB}${fo(lab)}<span class="b-pgn off"></span></div>`,
+        R:`<div class="b-ft"><span class="b-pgn off"></span>${fo(lab)}${todayB}</div>`}}
 let bkRib=false;
 function bTabs(ph){const act=bs.sec==='types'?'t'+(2*bs.key+(ph&&bs.side==='R'?1:0)):bs.sec;
  const R=[['day','Today','Today','#ffb3a6'],['focus','Focus List','Focus','#ffd0a6'],['tasks','Tasks','Tasks','#c9ecb8'],...BKT.map((t,k)=>['t'+k,t.n.replace('Preventive Damage Control','PDC').replace('Damage Control','DC'),t.k,t.tc]),['cold','Cold Storage','Cold','#a8dcec'],['month','Calendar','Cal','#a9d4f5'],['cust','Customers','Cust','#1e2a5a'],['settings','Settings','⚙','#1e2a5a']];
@@ -191,9 +197,9 @@ function renderBook(force){const el=$('#book');if(!el)return;el.hidden=false;
  const ph=!bSpread(),S=bSpreadOf();if(!ph)bs.side='L';
  const jt=$('#bJText'),keepJ=jt&&jt.value;
  const rings=Array.from({length:26},(_,k)=>`<i style="top:${24+k*40}px"></i>`).join(''),holes=Array.from({length:24},(_,k)=>`<i style="top:${26+k*56}px"></i>`).join('');
- const pv=bLabel(bMove(-1)),nx=bLabel(bMove(1)),fo=bLabel(bs.sec==='day'?{sec:'day',key:bs.key}:bs);
- el.className=ph?'b-phone':'b-spread';
- el.innerHTML=`<div class="b-book"><div class="b-pg b-L${ph&&bs.side==='R'?' b-hide':''}">${S.L}${bFoot('L',pv,ph?'Page 2':'',ph?'1 of 2 · '+fo:fo)}<span class="b-curl"></span></div><div class="b-spine">${rings}</div><div class="b-pg b-R${ph&&bs.side==='L'?' b-hide':''}">${S.R}${bFoot('R',ph?'Page 1':'',nx,ph?'2 of 2 · '+fo:fo)}<span class="b-curl"></span></div><div class="b-holes">${holes}</div></div>${bTabs(ph)}`;
+ const ft=bFeet(ph);
+ el.className=ph?(bs.side==='R'?'b-phone b-up':'b-phone'):'b-spread';
+ el.innerHTML=`<div class="b-book"><div class="b-pg b-L">${S.L}${ft.L}<span class="b-curl"></span></div><div class="b-spine">${rings}</div><div class="b-pg b-R">${S.R}${ft.R}<span class="b-curl"></span></div><div class="b-holes">${holes}</div></div>${bTabs(ph)}`;
  if(keepJ&&$('#bJText'))$('#bJText').value=keepJ}
 // ---------- smooth page turn (Web Animations, transforms only) ----------
 const BKDUR=560,BKEASE='cubic-bezier(.33,.0,.2,1)';
@@ -204,10 +210,10 @@ function bkGhost(p,origin){const r=p.getBoundingClientRect(),g=p.cloneNode(true)
 function bTurn(dir,mut,a0){const el=$('#book');const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
  if(!el||el.hidden||reduce||bkBusy){mut();renderBook(true);return}
  const ph=!bSpread();bkBusy=true;const P='perspective(2200px) ';const done=[];
- const vis=ph?el.querySelector('.b-pg:not(.b-hide)'):null;
+ const vis=ph?el.querySelector(bs.side==='R'?'.b-R':'.b-L'):null;
  if(ph){if(dir>0){const g=bkGhost(vis,'left center');mut();renderBook(true);el.appendChild(g);
     done.push(g.animate([{transform:P+`rotateY(${a0||0}deg)`},{transform:P+'rotateY(-180deg)'}],{duration:BKDUR*(1-Math.abs(a0||0)/180)+120,easing:BKEASE,fill:'forwards'}),g.querySelector('.b-shade').animate([{opacity:Math.abs(a0||0)/90},{opacity:1}],{duration:BKDUR*.5,fill:'forwards'}))}
-  else{const old=bkGhost(vis,'left center');old.style.transform='';mut();renderBook(true);const np=el.querySelector('.b-pg:not(.b-hide)'),g=bkGhost(np,'left center');np.style.visibility='hidden';el.appendChild(old);el.appendChild(g);
+  else{const old=bkGhost(vis,'left center');old.style.transform='';mut();renderBook(true);const np=el.querySelector('.b-L'),g=bkGhost(np,'left center');np.style.visibility='hidden';el.appendChild(old);el.appendChild(g);
     const a=g.animate([{transform:P+'rotateY(-180deg)'},{transform:P+'rotateY(0deg)'}],{duration:BKDUR+80,easing:BKEASE,fill:'forwards'});g.querySelector('.b-shade').animate([{opacity:1},{opacity:0}],{duration:BKDUR+80,fill:'forwards'});
     done.push(a);a.finished.then(()=>{np.style.visibility='';old.remove()})}}
  else{const outP=el.querySelector(dir>0?'.b-R':'.b-L'),stayP=el.querySelector(dir>0?'.b-L':'.b-R');
@@ -223,12 +229,22 @@ function bTurn(dir,mut,a0){const el=$('#book');const reduce=matchMedia('(prefers
  Promise.all(done.map(a=>a.finished)).catch(()=>{}).then(()=>{setTimeout(()=>{el.querySelectorAll('.b-ghost').forEach(x=>{if(!x.getAnimations().some(a=>a.playState==='running'))x.remove()});bkBusy=false},ph&&dir<0?0:20)});
  setTimeout(()=>{bkBusy=false;el.querySelectorAll('.b-ghost').forEach(x=>x.remove());el.querySelectorAll('.b-pg').forEach(p=>p.style.visibility='')},BKDUR*2+400)}
 function bkGoCust(){bkRib=false;view='customers';render();scrollTo(0,0)}
-function bNav(dir,a0){const ph=!bSpread();
- if(ph&&dir>0&&bs.side==='L')return bTurn(1,()=>{bs.side='R'},a0);
- if(ph&&dir<0&&bs.side==='R')return bTurn(-1,()=>{bs.side='L'});
- const n=bMove(dir);if(!n){const p=$('#book .b-pg:not(.b-hide)');if(p){p.style.transition='transform .25s';p.style.transform='';}toast('Last page');return}
- if(n.sec==='cust'){const p=$('#book .b-pg:not(.b-hide)');if(p)p.style.transform='';return bkGoCust()}
- bTurn(dir,()=>{bs={...n,side:dir>0?'L':'R'}},a0)}
+function bNav(dir,a0){if(bs.sec!=='day'){const p=$('#book .b-L, #book .b-R');if(p){p.style.transition='transform .25s';p.style.transform='';}return}
+ bTurn(dir,()=>{bs={sec:'day',key:bAdd(bs.key,dir),side:'L'}},a0)}
+function bCanScroll(el,dy){let n=el;while(n&&n!==bk){const st=getComputedStyle(n),oy=st.overflowY||st.overflow;
+  if((oy==='auto'||oy==='scroll'||n.classList.contains('b-body')||n.classList.contains('b-ruled'))&&n.scrollHeight>n.clientHeight+2){
+   if(dy<0&&n.scrollTop+n.clientHeight<n.scrollHeight-1)return true;if(dy>0&&n.scrollTop>1)return true}
+  n=n.parentElement}return false}
+function bSlide(dir,y0){const el=$('#book');if(bSpread()||!el)return;
+ if((dir>0&&bs.side==='R')||(dir<0&&bs.side==='L'))return;
+ const R=el.querySelector('.b-R');if(!R)return;
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,h=R.offsetHeight||innerHeight;
+ if(reduce||bkBusy){bs.side=dir>0?'R':'L';renderBook(true);return}
+ bkBusy=true;const from=y0!=null?y0:(dir>0?h:0),to=dir>0?0:h;
+ R.style.willChange='transform';R.style.transition='none';R.style.transform=`translate3d(0,${from}px,0)`;
+ const a=R.animate([{transform:`translate3d(0,${from}px,0)`},{transform:`translate3d(0,${to}px,0)`}],{duration:480,easing:BKEASE,fill:'forwards'});
+ a.finished.catch(()=>{}).then(()=>{bs.side=dir>0?'R':'L';R.style.transition='';R.style.willChange='';renderBook(true);bkBusy=false});
+ setTimeout(()=>{if(bkBusy){bs.side=dir>0?'R':'L';renderBook(true);bkBusy=false}},900)}
 function bGo(sec,key,side){bkRib=false;if(sec==='cust')return bkGoCust();const fwd=!(sec==='day'&&bs.sec==='day'&&key<bs.key);bTurn(fwd?1:-1,()=>{bs={sec,key,side:side||'L'}})}
 function bRedraw(){renderBook(true)}
 function bkOpenBook(sec,key){bkRib=false;bs={sec,key,side:'L'};view='book';render()}
@@ -238,10 +254,11 @@ function bkOpenBook(sec,key){bkRib=false;bs={sec,key,side:'L'};view='book';rende
 // ---------- events ----------
 const bk=$('#book');
 bk.addEventListener('click',e=>{const q=s=>e.target.closest(s),D=bs.key;let b;
- if(bkPriPick!==null&&!q('.b-pri-menu')&&!q('[data-bpick]')){bkPriPick=null;if(!q('[data-bpri],[data-bprix],[data-bpickset]'))return bRedraw()}
  if(b=q('[data-bkrib]')){bkRib=!bkRib;return bRedraw()}
  if(bkRib&&!q('.b-tabs')&&!q('.b-goto-pop')){bkRib=false;bRedraw();return}
  if(b=q('[data-bnav]'))return bNav(+b.dataset.bnav);
+ if(b=q('[data-bside]'))return bSlide(+b.dataset.bside);
+ if(b=q('[data-bcold]')){const d=+b.dataset.bcold,k=bs.key+d,N=bColdN();if(k<0||k>=N)return;return bTurn(d,()=>{bs={sec:'cold',key:k,side:'L'}})}
  if(b=q('[data-btab]')){const k=b.dataset.btab;if(k==='day')return bGo('day',today());if(k==='month')return bGo('month',today().slice(0,7));if(['focus','tasks','cold','settings'].includes(k))return bGo(k,0);if(k==='cust')return bkGoCust();const n=+k.slice(1);return bGo('types',Math.floor(n/2),n%2?'R':'L')}
  if(b=q('[data-btoday]'))return bGo('day',today());
  if(b=q('[data-bmnow]'))return bGo('month',today().slice(0,7));
@@ -257,10 +274,8 @@ bk.addEventListener('click',e=>{const q=s=>e.target.closest(s),D=bs.key;let b;
  if(b=q('[data-bpromo]')){const id=b.dataset.bpromo;if(!canIn('focus'))return;const i=items.find(x=>x.id===id);if(!i)return;i.list='focus';i.top=false;save();toast('Moved to Focus List ('+openIn('focus').length+'/'+CAP+')');return bRedraw()}
  if(b=q('[data-bfree]')){const key=b.dataset.bfree,k=+b.dataset.bi,cur=bList(bGet(key==='goals'?bs.key:D)[key])[k];if(cur)bListPut(key==='goals'?bs.key:D,key,k,{done:!cur.done});return bRedraw()}
  if(b=q('[data-bfrex]')){const key=b.dataset.bfrex,k=+b.dataset.bi,K=key==='goals'?bs.key:D;bPut(K,x=>{(x[key]||[]).splice(k,1)});return bRedraw()}
- if(b=q('[data-bpri]')){const k=+b.dataset.bpri;bkPriPick=null;bPriPut(D,k,{done:!bPri(D)[k].done});return bRedraw()}
- if(b=q('[data-bprix]')){const k=+b.dataset.bprix;bkPriPick=null;bPriPut(D,k,{t:'',done:false});return bRedraw()}
- if(b=q('[data-bpick]')){const k=+b.dataset.bpick;bkPriPick=bkPriPick===k?null:k;return bRedraw()}
- if(b=q('[data-bpickset]')){const k=+b.dataset.bpickset,i=items.find(x=>x.id===b.dataset.bpickid);bkPriPick=null;if(i)bPriPut(D,k,{t:i.title,done:false});return bRedraw()}
+ if(b=q('[data-bpri]')){const k=+b.dataset.bpri;bPriPut(D,k,{done:!bPri(D)[k].done});return bRedraw()}
+ if(b=q('[data-bprix]')){const k=+b.dataset.bprix;bPriPut(D,k,{t:'',done:false});return bRedraw()}
  if(b=q('[data-bdl]'))return bSetLog(+b.dataset.bh,{type:b.dataset.bdl});
  if(b=q('[data-bhab]')){const h=H.habits[+b.dataset.bhab];h.days=h.days||{};h.ts=h.ts||{};h.days[D]=h.days[D]?0:1;h.ts[D]=Date.now();H.updatedAt=Date.now();hsave();return bRedraw()}
  if(b=q('[data-bjt]')){e.stopPropagation();return jtoTask(b.dataset.bjt)}
@@ -301,21 +316,35 @@ bk.addEventListener('focusout',e=>{const n=e.target.closest('[data-bnote]');if(n
  const p=e.target.closest('[data-bprit]');if(p){clearTimeout(bNoteT);const k=+p.dataset.bprit,v=p.value,D=bs.key;if(((bPri(D)[k]||{}).t||'')!==v)bPriPut(D,k,{t:v})}
  const f=e.target.closest('[data-bfreet]');if(f){clearTimeout(bNoteT);bFlushFree(f)}
  setTimeout(()=>{if(bPend&&view==='book'&&!(document.activeElement&&bk.contains(document.activeElement)&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)))renderBook(true)},50)});
-// swipe that follows the finger (phone): the page rotates with the drag, then completes or springs back
+// swipe: horizontal (days, follow the finger + page-flip); vertical on phone (right page slides up from below). Card scrolling is not hijacked.
 let bTX=null;
-bk.addEventListener('touchstart',e=>{if(e.touches.length!==1||bkBusy){bTX=null;return}const t=e.touches[0];bTX={x:t.clientX,y:t.clientY,ts:performance.now(),f:/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||!!e.target.closest('.b-tabs,.b-goto-pop,.b-pri-menu'),dir:0,p:null}},{passive:true});
+function bResetTx(p){if(!p)return;p.style.transition='';p.style.transform='';p.style.zIndex='';p.style.willChange=''}
+bk.addEventListener('touchstart',e=>{if(e.touches.length!==1||bkBusy){bTX=null;return}const t=e.touches[0];bTX={x:t.clientX,y:t.clientY,ts:performance.now(),f:/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||!!e.target.closest('.b-tabs,.b-goto-pop'),axis:0,p:null,target:e.target}},{passive:true});
 bk.addEventListener('touchmove',e=>{if(!bTX||bTX.f)return;const t=e.touches[0],dx=t.clientX-bTX.x,dy=t.clientY-bTX.y;
- if(!bTX.dir){if(Math.abs(dx)<10&&Math.abs(dy)<10)return;if(Math.abs(dy)>Math.abs(dx)){bTX.f=true;return}bTX.dir=dx<0?1:-1;bTX.p=bSpread()?bk.querySelector(dx<0?'.b-R':'.b-L'):bk.querySelector('.b-pg:not(.b-hide)');if(bTX.p){bTX.p.style.willChange='transform';bTX.p.style.transition='none';bTX.p.style.transformOrigin=bTX.dir>0?'left center':'right center';bTX.p.style.zIndex=6}}
+ if(!bTX.axis){if(Math.abs(dx)<10&&Math.abs(dy)<10)return;
+  if(Math.abs(dy)>Math.abs(dx)){if(bSpread()||bCanScroll(bTX.target,dy)||(dy<0&&bs.side==='R')||(dy>0&&bs.side==='L')){bTX.f=true;return}
+   bTX.axis='v';bTX.p=bk.querySelector('.b-R');if(bTX.p){bTX.p.style.willChange='transform';bTX.p.style.transition='none';if(e.cancelable)e.preventDefault()}}
+  else{if(bs.sec!=='day'){bTX.f=true;return}bTX.axis='h';bTX.dir=dx<0?1:-1;bTX.p=bSpread()?bk.querySelector(dx<0?'.b-R':'.b-L'):bk.querySelector(bs.side==='R'?'.b-R':'.b-L');
+   if(bTX.p){bTX.p.style.willChange='transform';bTX.p.style.transition='none';bTX.p.style.transformOrigin=bTX.dir>0?'left center':'right center';bTX.p.style.zIndex=6}}}
+ if(bTX.axis==='v'){if(e.cancelable)e.preventDefault();const R=bTX.p,h=R.offsetHeight||innerHeight;let y=bs.side==='R'?Math.min(h,Math.max(0,dy)):Math.min(h,Math.max(0,h+dy));bTX.y=y;R.style.transform=`translate3d(0,${y}px,0)`;bTX.dy=dy;return}
  if(!bTX.p)return;const w=bTX.p.offsetWidth||400;bTX.dx=dx;
  if(bTX.dir>0){const a=Math.max(-170,Math.min(0,dx/w*180));bTX.a=a;bTX.p.style.transform=`perspective(2200px) rotateY(${a}deg)`}
- else{const a=Math.min(40,Math.max(0,dx/w*60));bTX.a=a;bTX.p.style.transform=`perspective(2200px) rotateY(${a}deg)`}},{passive:true});
-bk.addEventListener('touchend',e=>{if(!bTX)return;const T=bTX;bTX=null;if(T.f||!T.dir||!T.p)return;const dt=performance.now()-T.ts,dx=T.dx||0,w=T.p.offsetWidth||400,fast=Math.abs(dx)/dt>.5;
+ else{const a=Math.min(40,Math.max(0,dx/w*60));bTX.a=a;bTX.p.style.transform=`perspective(2200px) rotateY(${a}deg)`}},{passive:false});
+bk.addEventListener('touchend',e=>{if(!bTX)return;const T=bTX;bTX=null;if(T.f||!T.axis)return;
+ if(T.axis==='v'){const h=(T.p&&T.p.offsetHeight)||innerHeight,dt=performance.now()-T.ts,dy=T.dy||0,fast=Math.abs(dy)/dt>.5;
+  const goingUp=bs.side==='L',go=goingUp?((T.y!=null&&T.y<h*.78)||(fast&&dy<-30)):((T.y!=null&&T.y>h*.22)||(fast&&dy>30));
+  if(go)bSlide(goingUp?1:-1,T.y);else if(T.p){T.p.style.transition='transform .28s cubic-bezier(.2,.8,.2,1)';T.p.style.transform=goingUp?`translate3d(0,${h}px,0)`:'translate3d(0,0,0)';setTimeout(()=>bResetTx(T.p),300)}
+  return}
+ if(!T.p||!T.dir)return;const dt=performance.now()-T.ts,dx=T.dx||0,w=T.p.offsetWidth||400,fast=Math.abs(dx)/dt>.5;
  const go=(Math.abs(dx)>w*.22||(fast&&Math.abs(dx)>30))&&Math.sign(-dx)===T.dir;
  if(go){if(T.dir>0){const a=T.a||0;bNav(1,a)}else{T.p.style.transform='';T.p.style.zIndex='';bNav(-1)}}
- else{T.p.style.transition='transform .28s cubic-bezier(.2,.8,.2,1)';T.p.style.transform='perspective(2200px) rotateY(0deg)';setTimeout(()=>{if(T.p){T.p.style.transition='';T.p.style.transform='';T.p.style.zIndex='';T.p.style.willChange=''}},300)}},{passive:true});
-bk.addEventListener('touchcancel',()=>{if(bTX&&bTX.p){bTX.p.style.transform='';bTX.p.style.zIndex=''}bTX=null},{passive:true});
+ else{T.p.style.transition='transform .28s cubic-bezier(.2,.8,.2,1)';T.p.style.transform='perspective(2200px) rotateY(0deg)';setTimeout(()=>bResetTx(T.p),300)}},{passive:true});
+bk.addEventListener('touchcancel',()=>{if(bTX&&bTX.p)bResetTx(bTX.p);bTX=null},{passive:true});
 document.addEventListener('keydown',e=>{if(view!=='book'||document.querySelector('dialog[open]')||document.documentElement.classList.contains('locked'))return;const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;
- if(e.key==='ArrowRight'){e.preventDefault();bNav(1)}else if(e.key==='ArrowLeft'){e.preventDefault();bNav(-1)}else if(e.key==='Escape'&&bkRib){bkRib=false;bRedraw()}else if(e.key==='b'||e.key==='B'){bkRib=!bkRib;bRedraw()}});
+ if(e.key==='ArrowRight'){e.preventDefault();if(bs.sec==='day')bNav(1)}else if(e.key==='ArrowLeft'){e.preventDefault();if(bs.sec==='day')bNav(-1)}
+ else if(e.key==='ArrowUp'||e.key==='ArrowDown'){if(!bSpread()){e.preventDefault();bSlide(e.key==='ArrowUp'?1:-1)}else{const d=e.key==='ArrowUp'?-80:80;let did=false;
+  document.querySelectorAll('#book .b-pg, #book .b-body').forEach(n=>{if(n.scrollHeight>n.clientHeight+2){n.scrollBy({top:d,behavior:'smooth'});did=true}});if(did)e.preventDefault()}}
+ else if(e.key==='Escape'&&bkRib){bkRib=false;bRedraw()}else if(e.key==='b'||e.key==='B'){bkRib=!bkRib;bRedraw()}});
 let bWasSpread=bSpread();addEventListener('resize',()=>{const s=bSpread();if(s!==bWasSpread){bWasSpread=s;if(view==='book')renderBook(true)}});
 let bLastDay=today();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;const t=today();if(t!==bLastDay){bLastDay=t;if(view==='book'){bs={sec:'day',key:t,side:'L'};renderBook()}}});
