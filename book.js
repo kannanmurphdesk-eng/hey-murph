@@ -2,10 +2,11 @@
 // ===== v98: The whole app is a book (linear pages). Only Customer Universe keeps the old screen. =====
 // v97 introduced Day / Month / task-type / Cold Storage pages.
 // UI over existing data (items, habits day log, journal, meta.importantDates).
+// v99e: Notes for tomorrow on day D show as tickable, read-only lines on D+1 Today's tasks (ticks in meta.book.d[D+1].yt; text stays on D.tmr). Day pages use corner folds instead of yesterday/tomorrow chips. Header shows Yesterday/Today/Tomorrow only for those three dates. Cold Storage is a journal of text entries, not tasks.
 // v99d: Boxes default to a clean reading view; a small pencil opens that box's edit view (Done saves and returns). Boxes grow with their content (no inner clipping). Phone pages scroll inside each half; up/down swipe between halves only at the scroll ends.
 // v99c: Day page starts blank (only Pending and Today's events auto-fill). Swipe/←→ move through days (including tomorrow). On phone the right page slides up from below (↑↓); other sections open from bookmarks. Refresh button re-syncs Dropbox and applies a waiting app update in one tap.
 // v99: Day page boxes have free write-in lines stored per day in meta.book (Top 3, today's/pending extras, calls, events, notes).
-// New day-page fields are additive in meta.book.d[key] (key = YYYY-MM-DD or YYYY-MM): {calls:[{t,done}], notes, tmr, ev:[{tm,t,done}], goals:[{t,done}], pri:[{t,done}×3], tdy:[{t,done}], pend:[{t,done}], updatedAt}.
+// New day-page fields are additive in meta.book.d[key] (key = YYYY-MM-DD or YYYY-MM): {calls:[{t,done}], notes, tmr, ev:[{tm,t,done}], goals:[{t,done}], pri:[{t,done}×3], tdy:[{t,done}], pend:[{t,done}], yt:[bool], updatedAt}.
 if(!TAGS.includes('thankless')){TAGS.push('thankless');TC.thankless='#a98bf0'}
 const BKT=[
  {k:'DC',n:'Damage Control',c:'coral',tc:'#ff9d9d',tag:'damage control',ft:'Damage control',d:'Fire now: a customer or order is at risk.'},
@@ -27,8 +28,17 @@ function bFlushEd(){clearTimeout(bNoteT);
  document.querySelectorAll('#book [data-bprit]').forEach(p=>{const k=+p.dataset.bprit,v=p.value,D=bs.key;if(((bPri(D)[k]||{}).t||'')!==v)bPriPut(D,k,{t:v})});
  document.querySelectorAll('#book [data-bfreet]').forEach(bFlushFree);
  document.querySelectorAll('#book [data-bcust]').forEach(c=>{const v=c.value.trim(),cur=bLog(bs.key);if((cur&&cur.place||'')!==v)bSetLog(+c.dataset.bcust,{place:v})});
- document.querySelectorAll('#book [data-bplan]').forEach(pl=>{const v=pl.value.trim(),cur=bLog(bs.key);if((cur&&cur.plan||'')!==v)bSetLog(+pl.dataset.bplan,{plan:v})})}
+ document.querySelectorAll('#book [data-bplan]').forEach(pl=>{const v=pl.value.trim(),cur=bLog(bs.key);if((cur&&cur.plan||'')!==v)bSetLog(+pl.dataset.bplan,{plan:v})});
+ bFlushCold()}
 function bGrow(ta){if(!ta)return;const min=ta.classList.contains('b-ruled')?80:24;ta.style.height='auto';ta.style.height=Math.max(min,ta.scrollHeight)+'px'}
+const bTmrLines=s=>String(s||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+const bYestLines=D=>bTmrLines((bGet(bAdd(D,-1)).tmr)||'');
+function bYestTicks(D){const n=bYestLines(D).length,src=Array.isArray(bGet(D).yt)?bGet(D).yt:[];return Array.from({length:n},(_,k)=>!!(src[k]&&typeof src[k]==='object'?src[k].done:src[k]))}
+const bEntryDate=i=>i&&i.created?new Date(i.created).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):(i&&i.due?i.due:'');
+function bFlushCold(){let ch=false;
+ document.querySelectorAll('#book [data-bcoldt]').forEach(el=>{const i=items.find(x=>x.id===el.dataset.bcoldt);if(!i)return;const v=el.value.trim();if(v&&v!==i.title){i.title=v;i.updatedAt=Date.now();ch=true}});
+ document.querySelectorAll('#book [data-bcoldn]').forEach(el=>{const i=items.find(x=>x.id===el.dataset.bcoldn);if(!i)return;const v=el.value;if((i.notes||'')!==v){i.notes=v;i.updatedAt=Date.now();ch=true}});
+ if(ch)save()}
 const bIso=dt=>new Date(dt-dt.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const bAdd=(d,n)=>{const x=new Date(d+'T12:00');x.setDate(x.getDate()+n);return bIso(x)};
 const bAddM=(m,n)=>{const[y,mo]=m.split('-').map(Number),x=new Date(y,mo-1+n,1);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')};
@@ -70,7 +80,8 @@ const bBinoc='<svg class="b-binoc" viewBox="0 0 24 24" width="15" height="15" ar
 function bGotoCtrl(){const v=bs.sec==='day'?bs.key:today();return`<label class="b-goto" title="Go to date">${bBinoc}<input type="date" data-bgoto="1" value="${v}" aria-label="Go to date"></label>`}
 // ---------- Day ----------
 function bDay(D){const t=today(),lg=bLog(D),dd=bGet(D),h=bLogH();
- const hd=`<div class="b-hd"><div class="b-title">Daily Planner<small>Hey Murph · Day page</small></div><div class="b-date"><span>Date:</span> <b>${bLong(D)}</b>${D!==t?'<button type="button" class="b-today" data-btoday="1">Today</button>':''}${bEdAllBtn()}<br><span class="b-clock" data-bkclock="1">${bkTime()}</span>${bGotoCtrl()}${bDots(D)}</div></div>`;
+ const rel=D===t?'Today':D===bAdd(t,-1)?'Yesterday':D===bAdd(t,1)?'Tomorrow':'';
+ const hd=`<div class="b-hd"><div class="b-title">Daily Planner<small>Hey Murph · Day page</small></div><div class="b-date"><span>Date:</span> <b>${bLong(D)}</b>${rel?`<span class="b-rel">${rel}</span>`:''}${D!==t?'<button type="button" class="b-today" data-btoday="1">Today</button>':''}${bEdAllBtn()}<br><span class="b-clock" data-bkclock="1">${bkTime()}</span>${bGotoCtrl()}${bDots(D)}</div></div>`;
  let ev='';for(const x of(typeof idOn==='function'?idOn(D):[]))ev+=`<div class="b-ev"><time>★</time><span class="t">${esc(x.text||'Important date')}</span></div>`;
  if(lg&&(lg.type||lg.place||lg.plan))ev+=`<div class="b-ev"><time>${esc((lg.type&&typeof dlName==='function'&&dlName(lg.type))||'Note')}</time><span class="t">${esc([lg.place,lg.plan||lg.act].filter(Boolean).join(' · ')||'Day log')}</span></div>`;
  if(bIsEd('ev')){bList(dd.ev).forEach((x,k)=>{ev+=`<div class="b-ev${x.done?' dn':''}">${bCb(x.done,`data-bfree="ev" data-bi="${k}"`)}<time>${esc(x.tm||'•')}</time><textarea class="b-add" data-bfreet="ev" data-bi="${k}" maxlength="500" rows="1" enterkeyhint="done" aria-label="Event ${k+1}">${esc(x.t)}</textarea><button type="button" class="b-x" data-bfrex="ev" data-bi="${k}" aria-label="Clear">×</button></div>`});ev+=bAddLn('ev','+ add event, e.g. 10:00 Call NITC')}
@@ -79,8 +90,9 @@ function bDay(D){const t=today(),lg=bLog(D),dd=bGet(D),h=bLogH();
  const pri=bPri(D),phs=['first priority — write anything','second priority — write anything','third priority — write anything'];
  const topLines=bIsEd('pri')?pri.map((p,k)=>`<div class="b-ln b-pri${p.done?' dn':''}"><span class="b-fn">${k+1}</span>${bCb(p.done,`data-bpri="${k}"`)}<textarea class="b-add" data-bprit="${k}" placeholder="${phs[k]}" maxlength="500" rows="1" enterkeyhint="done" aria-label="Priority ${k+1}">${esc(p.t)}</textarea>${p.t?`<button type="button" class="b-x" data-bprix="${k}" aria-label="Clear">×</button>`:''}</div>`).join(''):pri.map((p,k)=>p.t?`<div class="b-ln b-pri${p.done?' dn':''}"><span class="b-fn">${k+1}</span>${bCb(p.done,`data-bpri="${k}"`)}<span class="t">${esc(p.t)}</span></div>`:'').join('');
  const top=bCard('salmon','Top 3 priorities',topLines,false,'pri');
- const todayL=bCard('sage','Today’s tasks',bFreeView('tdy','tdy',dd.tdy,'+ write a task for this day'),false,'tdy');
- const pen=items.filter(x=>!x.done&&!x.deleted&&x.due&&x.due<D&&x.list!=='focus'&&!FLOWV.includes(x.list)).sort((a,b)=>a.due.localeCompare(b.due));
+ const yest=bYestLines(D).map((t,k)=>{const on=bYestTicks(D)[k];return`<div class="b-ln from-y${on?' dn':''}">${bCb(on,`data-byt="${k}"`)}<span class="t">${esc(t)}</span><span class="b-fromy">yesterday</span></div>`}).join('');
+ const todayL=bCard('sage','Today’s tasks',yest+bFreeView('tdy','tdy',dd.tdy,'+ write a task for this day'),false,'tdy');
+ const pen=items.filter(x=>!x.done&&!x.deleted&&x.due&&x.due<D&&x.list!=='focus'&&x.list!=='cold'&&!FLOWV.includes(x.list)).sort((a,b)=>a.due.localeCompare(b.due));
  const days=d=>Math.round((new Date(D+'T12:00')-new Date(d+'T12:00'))/864e5);
  const pend=bCard('peach','Pending tasks <em>overdue / carried over</em>',pen.map(x=>bItem(x,`<span class="b-tag red">${days(x.due)}d over</span>`)).join('')+bFreeView('pend','pend',dd.pend,'+ write a pending item'),false,'pend');
  const L=hd+events+top+todayL+pend;
@@ -107,7 +119,7 @@ function bMonth(M){const[y,m]=M.split('-').map(Number),first=new Date(y,m-1,1),n
  let cells='SMTWTFS'.split('').map(x=>`<div class="dw">${x}</div>`).join('');for(let k=0;k<lead;k++)cells+='<div class="b-cd off"></div>';
  const cnt={out:0,local:0,office:0,wo:0,hol:0,leave:0};
  for(let d=1;d<=n;d++){const iso=`${M}-${String(d).padStart(2,'0')}`,lg=bLog(iso),dow=(lead+d-1)%7,ty=lg&&lg.type||(dow===0?'wo':'');if(lg&&lg.type&&iso<=t)cnt[lg.type]=(cnt[lg.type]||0)+1;
-  const im=typeof idOn==='function'?idOn(iso):[],ev=(bGet(iso).ev||[]),open=items.filter(x=>!x.done&&!x.deleted&&x.due===iso&&!FLOWV.includes(x.list)).length;
+  const im=typeof idOn==='function'?idOn(iso):[],ev=(bGet(iso).ev||[]),open=items.filter(x=>!x.done&&!x.deleted&&x.due===iso&&x.list!=='cold'&&!FLOWV.includes(x.list)).length;
   const lines=[lg&&lg.place,...im.map(x=>x.text),...ev.map(x=>x.t)].filter(Boolean);
   cells+=`<button type="button" class="b-cd ${ty}${iso===t?' tdy':''}" data-bday="${iso}"><b>${d}</b>${ty&&(lg||dow===0)?`<span class="mk">${BKLC[ty]||''}</span>`:''}${lines.slice(0,3).map(x=>`<i>${esc(x)}</i>`).join('')}${open?`<span class="nt${iso<t?' od':''}">${open}</span>`:''}</button>`}
  const rows=Math.ceil((lead+n)/7);for(let k=lead+n;k<rows*7;k++)cells+='<div class="b-cd off"></div>';
@@ -120,7 +132,7 @@ function bMonth(M){const[y,m]=M.split('-').map(Number),first=new Date(y,m-1,1),n
  const mg=bGet(M);
  const goals=bCard('salmon','Month goals / key items',bFreeView('goals','goals',mg.goals,'+ add a goal for '+bMon(M)),false,'goals');
  const up=[];for(let d=1;d<=n;d++){const iso=`${M}-${String(d).padStart(2,'0')}`;(typeof idOn==='function'?idOn(iso):[]).forEach(x=>up.push([iso,'★ '+(x.text||'Important date')]));(bGet(iso).ev||[]).forEach(x=>up.push([iso,(x.tm?x.tm+' ':'')+x.t]))}
- items.filter(x=>!x.done&&!x.deleted&&x.due&&x.due.startsWith(M)&&x.due>=t&&!FLOWV.includes(x.list)).forEach(x=>up.push([x.due,'☐ '+x.title]));
+ items.filter(x=>!x.done&&!x.deleted&&x.due&&x.due.startsWith(M)&&x.due>=t&&x.list!=='cold'&&!FLOWV.includes(x.list)).forEach(x=>up.push([x.due,'☐ '+x.title]));
  up.sort((a,b)=>a[0].localeCompare(b[0]));const upc=up.filter(x=>x[0]>=(M===t.slice(0,7)?t:M+'-01'));
  const coming=bCard('lav','Coming up',upc.map(([d,x])=>`<div class="b-ev" data-bday="${d}"><time>${+d.slice(8)} ${new Date(d+'T12:00').toLocaleDateString('en-GB',{month:'short'})}</time><span class="t">${esc(x)}</span></div>`).join('')||'<div class="b-empty">Nothing dated yet.</div>',true);
  let hm=`<div class="b-mdl">${Array.from({length:n},(_,k)=>`<span>${k+1}</span>`).join('')}</div>`;
@@ -129,7 +141,7 @@ function bMonth(M){const[y,m]=M.split('-').map(Number),first=new Date(y,m-1,1),n
  const R=meter+goals+coming+habits;
  return{L,R,pv:bMon(bAddM(M,-1)).split(' ')[0],nx:bMon(bAddM(M,1)).split(' ')[0],fo:bMon(M)}}
 // ---------- Task types ----------
-function bTypePage(t,idx){const L=bOpen().filter(i=>['focus','todo','cold'].includes(i.list)&&bTypeOf(i,t)).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(a.created-b.created));
+function bTypePage(t,idx){const L=bOpen().filter(i=>['focus','todo'].includes(i.list)&&bTypeOf(i,t)).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(a.created-b.created));
  const id='type-'+t.k;
  const hd=`<div class="b-hd"><div class="b-title" style="font-size:26px">${t.n}<small>Hey Murph · task type ${idx+1} of 6</small></div><div class="b-date"><span>Priority</span> <b>#${idx+1} of 6</b>${bEdAllBtn()}</div></div>`;
  const add=bIsEd(id)?bAddLn('type','+ write a To do tagged '+t.k,`data-btag="${esc(t.tag)}"`):'';
@@ -138,15 +150,19 @@ function bTypePage(t,idx){const L=bOpen().filter(i=>['focus','todo','cold'].incl
  const ord=bCard('butter','Priority order',`<div class="b-order">${BKT.map(x=>`<b class="${x.k===t.k?'on':''}">${x.k}</b>`).join('<span>→</span>')}</div>`);
  return hd+c+ord}
 function bTypes(j){const a=BKT[2*j],b=BKT[2*j+1];return{L:bTypePage(a,2*j),R:bTypePage(b,2*j+1),pv:j>0?BKT[2*j-1].n:'Month',nx:j<2?BKT[2*j+2].n:'Cold Storage',fo:a.k+' · '+b.k}}
-// ---------- Cold Storage ----------
-const bColdL=()=>openIn('cold').sort((a,b)=>(a.created||0)-(b.created||0));
+// ---------- Cold Storage (journal of text entries, not tasks) ----------
+const bColdL=()=>items.filter(i=>i.list==='cold'&&!i.deleted).sort((a,b)=>(b.created||0)-(a.created||0));
 const bColdN=()=>Math.max(1,Math.ceil((bColdL().length+1)/(BKCOLD*2)));
-function bColdPage(L,from,pg,total,last){const f=openIn('focus').length,ed=bIsEd('cold');
- const rows=L.slice(from,from+BKCOLD).map(i=>{const tg=(i.tags||[]).map(t=>BKSHORT[t]).filter(Boolean)[0];return`<div class="b-ln">${bCb(false,`data-bdone="${i.id}"`)}<span class="t" data-bview="${i.id}">${esc(i.title)}</span>${tg?`<span class="b-tag">${tg}</span>`:''}${ed?`<button type="button" class="${f<CAP?'b-promo':'b-up'}" data-bpromo="${i.id}" title="Promote to Focus">▲${f<CAP?' Focus':''}</button>`:''}</div>`}).join('');
- const hd=`<div class="b-hd"><div class="b-title">Cold Storage<small>Hey Murph · undated tasks · page ${pg} of ${total}</small></div><div class="b-date"><span>Parked:</span> <b>${L.length} task${L.length===1?'':'s'}</b>${bEdAllBtn()}</div></div>`;
- const body=rows+(ed&&last?bAddLn('cold','+ write a task to park here'):'')||(from?'': '<div class="b-empty">Cold Storage is empty.</div>');
+function bColdEntry(i){const id='cent-'+i.id,ed=bIsEd(id),when=bEntryDate(i);
+ if(ed)return`<div class="b-cent ed" data-box="${id}"><div class="b-jehd">${when?`<span class="jt">${esc(when)}</span>`:'<span></span>'}${bEdBtn(id)}</div><textarea class="b-add" data-bcoldt="${i.id}" rows="1" maxlength="500" enterkeyhint="done" aria-label="Entry title">${esc(i.title||'')}</textarea><textarea class="b-ruled" data-bcoldn="${i.id}" placeholder="write the entry…">${esc(i.notes||'')}</textarea></div>`;
+ return`<div class="b-cent" data-box="${id}"><div class="b-jehd">${when?`<span class="jt">${esc(when)}</span>`:'<span></span>'}${bEdBtn(id)}</div><div class="jx">${esc(i.title||'')}</div>${i.notes?`<div class="b-read">${bReadTxt(i.notes)}</div>`:''}</div>`}
+function bColdPage(L,from,pg,total,last){const ed=bIsEd('cold');
+ const rows=L.slice(from,from+BKCOLD).map(bColdEntry).join('');
+ const hd=`<div class="b-hd"><div class="b-title">Cold Storage<small>Hey Murph · journal of entries · page ${pg} of ${total}</small></div><div class="b-date"><span>Entries:</span> <b>${L.length}</b>${bEdAllBtn()}</div></div>`;
+ const neu=ed&&from===0?`<div class="b-cent-new"><textarea class="b-add" data-badd="cold" placeholder="+ new entry — title" maxlength="500" rows="1" enterkeyhint="done"></textarea><textarea class="b-ruled" data-bcoldnew="1" placeholder="write the entry…"></textarea></div>`:'';
+ const body=rows+neu||(from?'':'<div class="b-empty">Nothing yet.</div>');
  const card=bCard('ice b-roomy',`Cold Storage <em>page ${pg} of ${total}</em>`,body,false,'cold');
- const info=bCard('butter','Promote to Focus',`<div class="b-hb"><span class="b-tag navy">Focus ${f} / ${CAP}</span><span class="b-mut" style="flex:1">${f<CAP?'Tap ▲ Focus on a line to move it to the Focus List.':'Full. Finish or send one back to Cold Storage before promoting.'}</span></div>`);
+ const info=bCard('butter','A journal, not a task list',`<div class="b-mut">These are text entries to keep — not tasks. They do not appear in Pending, the Focus List or the task-type pages.</div>`);
  return hd+card+info}
 function bCold(s){const L=bColdL(),N=bColdN(),a=s*2*BKCOLD,last=s===N-1;
  return{L:bColdPage(L,a,2*s+1,2*N,false),R:bColdPage(L,a+BKCOLD,2*s+2,2*N,last),pv:s>0?'Cold page '+(2*s):'Thankless',nx:s<N-1?'Cold page '+(2*s+3):'',fo:'Cold Storage'}}
@@ -165,7 +181,7 @@ function bkFocus(){const F=openIn('focus').sort(bFocusOrder),p1=F.filter(x=>x.to
   else if(ed&&!addShown){addShown=true;rows+=`<div class="b-ln b-fs"><span class="b-fn">${n+1}</span><textarea class="b-add" data-badd="focus" placeholder="+ add a Focus topic (Customer - Product - End user)" maxlength="500" rows="1" enterkeyhint="done"></textarea></div>`}
   else if(ed)rows+=`<div class="b-ln b-fs blank"><span class="b-fn">${n+1}</span><span class="t">&nbsp;</span></div>`}
  const hd=`<div class="b-hd"><div class="b-title">Focus List<small>Hey Murph · 10 topics · max ${TOPCAP} P1</small></div><div class="b-date"><span>Open:</span> <b>${F.length} / ${CAP}</b><br><span>P1:</span> <b>${p1} / ${TOPCAP}</b>${bEdAllBtn()}</div></div>`;
- const L=hd+bCard('salmon b-roomy','Focus topics',rows,false,'focus')+bCard('butter','Focus rules',`<div class="b-mut">Always 10 topics. When one is done, promote one from Cold Storage. When one is added, send one to Cold Storage (▼). P1 = top priority, at most ${TOPCAP}.</div>`);
+ const L=hd+bCard('salmon b-roomy','Focus topics',rows,false,'focus')+bCard('butter','Focus rules',`<div class="b-mut">Always 10 topics. When one is added, send one off the list (▼) if you need the room. Cold Storage is a journal of text entries, not a task list. P1 = top priority, at most ${TOPCAP}.</div>`);
  const sl=typeof idSlots==='function'?idSlots():[];
  const ids=bCard('peach','Important dates <em>shown on the Calendar and Day pages</em>',bIsEd('ids')?sl.map((x,k)=>`<div class="b-ln b-id"><span class="b-fn">${k+1}</span><input type="date" class="b-iddate" data-bkid="${k}" value="${esc(x.date)}" aria-label="Important date ${k+1}"><input class="b-add b-idtext" data-bkid="${k}" value="${esc(x.text)}" placeholder="what happens" maxlength="120" enterkeyhint="done"></div>`).join(''):sl.map((x,k)=>(x.date||x.text)?`<div class="b-ln b-id"><span class="b-fn">${k+1}</span><span class="t">${esc(x.date||'')} — ${esc(x.text||'')}</span></div>`:'').join(''),false,'ids');
  let lk='';for(const f of F){const T=openIn('todo').filter(t=>t.topic===f.id).sort(todoSort);if(T.length)lk+=`<div class="b-sub">${esc(f.title)}</div>`+T.map(t=>bItem(t,t.due?`<span class="b-tag${isOver(t)?' red':''}">${t.due.slice(8)}/${t.due.slice(5,7)}</span>`:'')).join('')}
@@ -190,7 +206,7 @@ function bkSettings(){const sl=($('#syncLine')||{}).textContent||'Sync status un
  const hab=bCard('mint','Habits <em>rename here; tick them on the Day page</em>',(H.habits||[]).map((h,k)=>`<div class="b-ln"><span class="b-fn">${k+1}</span><input class="b-add" data-bkhab="${k}" value="${esc(h.name||'')}" maxlength="40" enterkeyhint="done">${h.dl?'<span class="b-tag navy">Day log</span>':''}</div>`).join(''));
  const tr=bCard('peach','Travel data',`<div class="b-mut">Day log types and customers for the month shown on the Calendar page.</div><div class="b-btns"><button type="button" class="b-btn" data-bkset="csv">Export month CSV</button></div>`);
  const L=hd+sync+hab+tr;
- const order=bCard('butter','The day flow',`<div class="b-mut">The book itself is your days. Swipe left or right (phone) or press ← → (computer) to go to yesterday or tomorrow — future days included. On the phone, each page scrolls to fit its boxes; swipe up at the bottom to bring that day’s other page up from below (habits, notes, journal), and swipe down at the top to go back. Boxes open in a reading view; tap ✎ on a box (or Edit on the page) to write, then ✓ Done.</div>`);
+ const order=bCard('butter','The day flow',`<div class="b-mut">The book itself is your days. Lift the folded corner at the bottom of the page (or swipe, or press ← →) to turn to yesterday or tomorrow — future days included. The words Yesterday, Today and Tomorrow appear beside the date only for those three days. On the phone, each page scrolls to fit its boxes; swipe up at the bottom to bring that day’s other page up from below (habits, notes, journal), and swipe down at the top to go back. Boxes open in a reading view; tap ✎ on a box (or Edit on the page) to write, then ✓ Done. What you write in Notes for tomorrow appears on the next day’s Today’s tasks, marked as written yesterday. Cold Storage is a journal of text entries, not a task list.</div>`);
  const how=bCard('lav','Bookmarks for the rest',`<div class="b-mut">Focus List, Tasks, the type pages, Cold Storage, Calendar, Customer Universe and Settings open from the 🔖 bookmark ribbon (or the B key on a computer). Each of those pages has a Today button to return to today’s Day page. The ↻ Refresh button (with the version next to it) syncs from Dropbox and, if a newer app is waiting, updates and reloads in one tap. Open a date from the Calendar, the small month, or Go to date, and you land on that day in the flow.</div>`);
  return{L,R:order+how}}
 // ---------- linear frame ----------
@@ -200,11 +216,10 @@ function bDayLab(D){const t=today();if(D===t)return'Today';if(D===bAdd(t,-1))ret
 function bFeet(ph){const todayB='<span class="b-pgn" data-btoday="1">📖 Today</span>';
  const pgn=(attr,lab,off)=>`<span class="b-pgn${off?' off':''}" ${attr}>${lab}</span>`;
  const fo=t=>`<span class="fo">${t}</span>`;
- if(bs.sec==='day'){const D=bs.key,pv=bDayLab(bAdd(D,-1)),nx=bDayLab(bAdd(D,1)),lab=bDayLab(D);
-  if(ph)return{L:`<div class="b-ft">${pgn('data-bnav="-1"','‹ '+pv)}${fo(`<button type="button" class="b-vnav" data-bside="1" aria-label="Other side of this day">↑</button> ${lab}`)}${pgn('data-bnav="1"',nx+' ›')}</div>`,
-               R:`<div class="b-ft">${pgn('data-bside="-1"','↓ Page 1')}${fo(lab)}${pgn('data-bnav="1"',nx+' ›')}</div>`};
-  return{L:`<div class="b-ft">${pgn('data-bnav="-1"','‹ '+pv)}${fo(lab)}<span class="b-pgn off"></span></div>`,
-         R:`<div class="b-ft"><span class="b-pgn off"></span>${fo(lab)}${pgn('data-bnav="1"',nx+' ›')}</div>`}}
+ if(bs.sec==='day'){
+  if(ph)return{L:`<div class="b-ft">${fo(`<button type="button" class="b-vnav" data-bside="1" aria-label="Other side of this day">↑</button>`)}</div>`,
+               R:`<div class="b-ft">${fo(`<button type="button" class="b-vnav" data-bside="-1" aria-label="Page 1">↓</button>`)}</div>`};
+  return{L:`<div class="b-ft">${fo('')}</div>`,R:`<div class="b-ft">${fo('')}</div>`}}
  const lab=bLabel(bs)||'';
  if(bs.sec==='cold'){const N=bColdN(),k=bs.key,pv=k>0?'Prev':'' ,nx=k<N-1?'Next':'';
   if(ph)return{L:`<div class="b-ft">${k>0?pgn('data-bcold="-1"','‹ Prev'):todayB}${fo(`<button type="button" class="b-vnav" data-bside="1" aria-label="Other side">↑</button> ${lab}`)}${k<N-1?pgn('data-bcold="1"','Next ›'):todayB}</div>`,
@@ -222,6 +237,10 @@ function bTabs(ph){const act=bs.sec==='types'?'t'+(2*bs.key+(ph&&bs.side==='R'?1
  return`<button type="button" class="b-ref" data-bkref="1" title="Refresh: sync from Dropbox, and update the app if a new version is waiting">↻ <span class="b-ref-lab">Refresh</span> <small>${esc(ver)}</small></button>
  <button type="button" class="b-rib${bkRib?' on':''}" data-bkrib="1" aria-label="Bookmarks" title="Bookmarks">🔖</button>
  <nav class="b-tabs r${bkRib?' on':''}" aria-hidden="${bkRib?'false':'true'}">${R.map(([k,n,s,c])=>`<button type="button" class="b-tab${k===act?' on':''}${c==='#1e2a5a'?' app':''}" style="background:${c}" data-btab="${k}" tabindex="${bkRib?0:-1}">${ph?s:n}</button>`).join('')}</nav>`}
+function bFolds(ph,side){if(bs.sec!=='day')return'<span class="b-curl"></span>';
+ const prev=`<button type="button" class="b-fold b-fold-p" data-bfold="-1" aria-label="Previous day" title="Previous day"><i></i></button>`;
+ const next=`<button type="button" class="b-fold b-fold-n" data-bfold="1" aria-label="Next day" title="Next day"><i></i></button>`;
+ return ph?prev+next:(side==='L'?prev:next)}
 function renderBook(force){const el=$('#book');if(!el)return;el.hidden=false;
  const ae=document.activeElement;if(!force&&ae&&el.contains(ae)&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)){bPend=true;return}bPend=false;
  const ph=!bSpread(),S=bSpreadOf();if(!ph)bs.side='L';
@@ -229,7 +248,7 @@ function renderBook(force){const el=$('#book');if(!el)return;el.hidden=false;
  const rings=Array.from({length:26},(_,k)=>`<i style="top:${24+k*40}px"></i>`).join(''),holes=Array.from({length:24},(_,k)=>`<i style="top:${26+k*56}px"></i>`).join('');
  const ft=bFeet(ph),goto=bs.sec==='day'?'':`<div class="b-goto-in">${bGotoCtrl()}</div>`;
  el.className=(ph?(bs.side==='R'?'b-phone b-up':'b-phone'):'b-spread')+(bkRib?' b-bm':'');
- el.innerHTML=`<div class="b-book"><div class="b-pg b-L"><div class="b-in">${S.L}</div>${ft.L}${goto}<span class="b-curl"></span></div><div class="b-spine">${rings}</div><div class="b-pg b-R"><div class="b-in">${S.R}</div>${ft.R}${goto}<span class="b-curl"></span></div><div class="b-holes">${holes}</div></div>${bTabs(ph)}`;
+ el.innerHTML=`<div class="b-book"><div class="b-pg b-L"><div class="b-in">${S.L}</div>${ft.L}${goto}${bFolds(ph,'L')}</div><div class="b-spine">${rings}</div><div class="b-pg b-R"><div class="b-in">${S.R}</div>${ft.R}${goto}${bFolds(ph,'R')}</div><div class="b-holes">${holes}</div></div>${bTabs(ph)}`;
  if(keepJ&&$('#bJText'))$('#bJText').value=keepJ;
  el.querySelectorAll('textarea.b-ruled, textarea.b-add').forEach(bGrow)}
 // ---------- smooth page turn (Web Animations, transforms only) ----------
@@ -308,7 +327,9 @@ bk.addEventListener('click',e=>{const q=s=>e.target.closest(s),D=bs.key;let b;
  if(b=q('[data-bed]')){e.stopPropagation();bFlushEd();const id=b.dataset.bed;bkEd[id]=!bkEd[id];return bRedraw()}
  if(b=q('[data-bedall]')){e.stopPropagation();bFlushEd();bkEdAll=!bkEdAll;if(!bkEdAll)bkEd=Object.create(null);return bRedraw()}
  if(bkRib&&!q('.b-tabs')&&!q('.b-ref')&&!q('.b-goto')&&!q('[data-bed]')&&!q('[data-bedall]')){bkRib=false;bRedraw();return}
+ if(b=q('[data-bfold]'))return; // pointer handler turns the page from the fold
  if(b=q('[data-bnav]'))return bNav(+b.dataset.bnav);
+ if(b=q('[data-byt]')){const k=+b.dataset.byt,D=bs.key,n=bYestLines(D).length;bPut(D,x=>{const a=Array.from({length:n},(_,i)=>!!(Array.isArray(x.yt)?(x.yt[i]&&typeof x.yt[i]==='object'?x.yt[i].done:x.yt[i]):0));a[k]=!a[k];x.yt=a});return bRedraw()}
  if(b=q('[data-bside]'))return bSlide(+b.dataset.bside);
  if(b=q('[data-bcold]')){const d=+b.dataset.bcold,k=bs.key+d,N=bColdN();if(k<0||k>=N)return;return bTurn(d,()=>{bs={sec:'cold',key:k,side:'L'}})}
  if(b=q('[data-btab]')){const k=b.dataset.btab;if(k==='day')return bGo('day',today());if(k==='month')return bGo('month',today().slice(0,7));if(['focus','tasks','cold','settings'].includes(k))return bGo(k,0);if(k==='cust')return bkGoCust();const n=+k.slice(1);return bGo('types',Math.floor(n/2),n%2?'R':'L')}
@@ -321,7 +342,7 @@ bk.addEventListener('click',e=>{const q=s=>e.target.closest(s),D=bs.key;let b;
  if(b=q('[data-bview]'))return openView(b.dataset.bview);
  if(b=q('[data-bkpo]')){if(typeof openPO==='function')openPO(b.dataset.bkpo);else openView(b.dataset.bkpo);return}
  if(b=q('[data-bkp1]')){const i=items.find(x=>x.id===b.dataset.bkp1);if(!i)return;if(!i.top&&openIn('focus').filter(x=>x.top).length>=TOPCAP){toast('Only '+TOPCAP+' P1 topics at a time. Clear one first.');return}i.top=!i.top;save();return bRedraw()}
- if(b=q('[data-bkcold]')){const i=items.find(x=>x.id===b.dataset.bkcold);if(!i||!confirm('Send "'+i.title+'" to Cold Storage?'))return;i.list='cold';i.top=false;save();toast('Sent to Cold Storage. Focus '+openIn('focus').length+'/'+CAP);return bRedraw()}
+ if(b=q('[data-bkcold]')){const i=items.find(x=>x.id===b.dataset.bkcold);if(!i||!confirm('Move "'+i.title+'" to Cold Storage as a journal entry?'))return;i.list='cold';i.top=false;if(!i.kind)i.kind='entry';i.updatedAt=Date.now();save();toast('Moved to Cold Storage. Focus '+openIn('focus').length+'/'+CAP);return bRedraw()}
  if(b=q('[data-bkset]')){const k=b.dataset.bkset;if(k==='menu')$('#menuBtn').click();else if(k==='sync'){const s=$('#syncBtn');if(s)s.click();setTimeout(bRedraw,1500)}else if(k==='csv'&&typeof dlCsv==='function'&&typeof dlHi==='function'&&dlHi()!==null){dlMon=today().slice(0,7);dlCsv(dlHi())}return}
  if(b=q('[data-bpromo]')){const id=b.dataset.bpromo;if(!canIn('focus'))return;const i=items.find(x=>x.id===id);if(!i)return;i.list='focus';i.top=false;save();toast('Moved to Focus List ('+openIn('focus').length+'/'+CAP+')');return bRedraw()}
  if(b=q('[data-bfree]')){const key=b.dataset.bfree,k=+b.dataset.bi,cur=bList(bGet(key==='goals'?bs.key:D)[key])[k];if(cur)bListPut(key==='goals'?bs.key:D,key,k,{done:!cur.done});return bRedraw()}
@@ -353,7 +374,7 @@ bk.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const a=e.target.clo
  else if(kind==='pend')bPut(D,x=>{(x.pend=x.pend||[]).push({t:v,done:false})});
  else if(kind==='todo'){const sel=a.parentNode.querySelector('.b-tsel'),tg=sel&&sel.value;if(add(v,'todo')&&tg){const i=items[items.length-1];if(!i.tags.includes(tg))i.tags.push(tg);save()}}
  else if(kind==='focus')add(v,'focus');
- else if(kind==='cold')add(v,'cold');
+ else if(kind==='cold'){const body=((a.parentNode.querySelector('[data-bcoldnew]')||{}).value||'').trim();add(v,'cold',{notes:body})}
  else if(kind==='type'){if(add(v,'todo')){const i=items[items.length-1];const tg=a.dataset.btag;if(tg&&!i.tags.includes(tg))i.tags.push(tg);save()}}
  else if(kind==='call'||kind==='calls')bPut(D,x=>{(x.calls=x.calls||[]).push({t:v,done:false})});
  else if(kind==='goal'||kind==='goals')bPut(D,x=>{(x.goals=x.goals||[]).push({t:v,done:false})});
@@ -361,17 +382,18 @@ bk.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const a=e.target.clo
  bRedraw()});
 let bNoteT=null;
 function bFlushFree(el){if(!el)return;const D=bs.key,key=el.dataset.bfreet,k=+el.dataset.bi,v=el.value;const cur=(bList(bGet(D)[key])[k]||{}).t||'';if(cur!==v)bListPut(D,key,k,{t:v})}
-bk.addEventListener('input',e=>{if(e.target.matches&&e.target.matches('textarea.b-ruled,textarea.b-add'))bGrow(e.target);const n=e.target.closest('[data-bnote]');if(n){const f=n.dataset.bnote,v=n.value,D=bs.key;clearTimeout(bNoteT);bNoteT=setTimeout(()=>bPut(D,x=>{x[f]=v}),700);return}
+bk.addEventListener('input',e=>{if(e.target.matches&&e.target.matches('textarea.b-ruled,textarea.b-add'))bGrow(e.target);const ct=e.target.closest('[data-bcoldt],[data-bcoldn]');if(ct){clearTimeout(bNoteT);bNoteT=setTimeout(bFlushCold,700)}const n=e.target.closest('[data-bnote]');if(n){const f=n.dataset.bnote,v=n.value,D=bs.key;clearTimeout(bNoteT);bNoteT=setTimeout(()=>bPut(D,x=>{x[f]=v}),700);return}
  const p=e.target.closest('[data-bprit]');if(p){const k=+p.dataset.bprit,v=p.value,D=bs.key;clearTimeout(bNoteT);bNoteT=setTimeout(()=>bPriPut(D,k,{t:v}),700);return}
  const f=e.target.closest('[data-bfreet]');if(!f)return;clearTimeout(bNoteT);const el=f;bNoteT=setTimeout(()=>bFlushFree(el),700)});
 bk.addEventListener('focusout',e=>{const n=e.target.closest('[data-bnote]');if(n){clearTimeout(bNoteT);const f=n.dataset.bnote,v=n.value,D=bs.key;if((bGet(D)[f]||'')!==v)bPut(D,x=>{x[f]=v})}
  const p=e.target.closest('[data-bprit]');if(p){clearTimeout(bNoteT);const k=+p.dataset.bprit,v=p.value,D=bs.key;if(((bPri(D)[k]||{}).t||'')!==v)bPriPut(D,k,{t:v})}
  const f=e.target.closest('[data-bfreet]');if(f){clearTimeout(bNoteT);bFlushFree(f)}
+ const ct=e.target.closest('[data-bcoldt],[data-bcoldn]');if(ct){clearTimeout(bNoteT);bFlushCold()}
  setTimeout(()=>{if(bPend&&view==='book'&&!(document.activeElement&&bk.contains(document.activeElement)&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)))renderBook(true)},50)});
 // swipe: horizontal (days, follow the finger + page-flip); vertical on phone (right page slides up from below). Card scrolling is not hijacked.
 let bTX=null;
 function bResetTx(p){if(!p)return;p.style.transition='';p.style.transform='';p.style.zIndex='';p.style.willChange=''}
-bk.addEventListener('touchstart',e=>{if(e.touches.length!==1||bkBusy){bTX=null;return}const t=e.touches[0];bTX={x:t.clientX,y:t.clientY,ts:performance.now(),f:/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||!!e.target.closest('.b-tabs,.b-goto,.b-ref'),axis:0,p:null,target:e.target}},{passive:true});
+bk.addEventListener('touchstart',e=>{if(e.target.closest('[data-bfold]')){bTX=null;return}if(e.touches.length!==1||bkBusy){bTX=null;return}const t=e.touches[0];bTX={x:t.clientX,y:t.clientY,ts:performance.now(),f:/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||!!e.target.closest('.b-tabs,.b-goto,.b-ref'),axis:0,p:null,target:e.target}},{passive:true});
 bk.addEventListener('touchmove',e=>{if(!bTX||bTX.f)return;const t=e.touches[0],dx=t.clientX-bTX.x,dy=t.clientY-bTX.y;
  if(!bTX.axis){if(Math.abs(dx)<10&&Math.abs(dy)<10)return;
   if(Math.abs(dy)>Math.abs(dx)){if(bSpread()||bCanScroll(bTX.target,dy)||(dy<0&&bs.side==='R')||(dy>0&&bs.side==='L')){bTX.f=true;return}
@@ -392,6 +414,22 @@ bk.addEventListener('touchend',e=>{if(!bTX)return;const T=bTX;bTX=null;if(T.f||!
  if(go){if(T.dir>0){const a=T.a||0;bNav(1,a)}else{T.p.style.transform='';T.p.style.zIndex='';bNav(-1)}}
  else{T.p.style.transition='transform .28s cubic-bezier(.2,.8,.2,1)';T.p.style.transform='perspective(2200px) rotateY(0deg)';setTimeout(()=>bResetTx(T.p),300)}},{passive:true});
 bk.addEventListener('touchcancel',()=>{if(bTX&&bTX.p)bResetTx(bTX.p);bTX=null},{passive:true});
+let bFD=null;
+const bFoldPage=dir=>bSpread()?bk.querySelector(dir>0?'.b-R':'.b-L'):bk.querySelector(bs.side==='R'?'.b-R':'.b-L');
+bk.addEventListener('pointerdown',e=>{const f=e.target.closest('[data-bfold]');if(!f||bs.sec!=='day'||bkBusy)return;if(e.pointerType==='mouse'&&e.button!==0)return;
+ const dir=+f.dataset.bfold,p=bFoldPage(dir);if(!p)return;if(e.cancelable)e.preventDefault();try{f.setPointerCapture(e.pointerId)}catch(x){}
+ p.style.willChange='transform';p.style.transition='none';p.style.transformOrigin=dir>0?'left center':'right center';p.style.zIndex=6;
+ bFD={dir,p,x:e.clientX,y:e.clientY,ts:performance.now(),dx:0,a:0,id:e.pointerId}});
+bk.addEventListener('pointermove',e=>{if(!bFD||e.pointerId!==bFD.id)return;if(e.cancelable)e.preventDefault();
+ const dx=e.clientX-bFD.x,w=bFD.p.offsetWidth||400;bFD.dx=dx;
+ if(bFD.dir>0){const a=Math.max(-170,Math.min(0,dx/w*180));bFD.a=a;bFD.p.style.transform=`perspective(2200px) rotateY(${a}deg)`}
+ else{const a=Math.min(40,Math.max(0,dx/w*60));bFD.a=a;bFD.p.style.transform=`perspective(2200px) rotateY(${a}deg)`}});
+bk.addEventListener('pointerup',e=>{if(!bFD||e.pointerId!==bFD.id)return;const T=bFD;bFD=null;
+ const dt=performance.now()-T.ts,dx=T.dx||0,w=T.p.offsetWidth||400,fast=Math.abs(dx)/dt>.5,dragged=Math.abs(dx)>12;
+ const go=!dragged||((Math.abs(dx)>w*.18||(fast&&Math.abs(dx)>24))&&Math.sign(-dx)===T.dir);
+ if(go){if(T.dir>0)bNav(1,T.a||0);else{T.p.style.transform='';T.p.style.zIndex='';bNav(-1)}}
+ else{T.p.style.transition='transform .28s cubic-bezier(.2,.8,.2,1)';T.p.style.transform='perspective(2200px) rotateY(0deg)';setTimeout(()=>bResetTx(T.p),300)}});
+bk.addEventListener('pointercancel',e=>{if(!bFD||e.pointerId!==bFD.id)return;const T=bFD;bFD=null;if(T.p)bResetTx(T.p)});
 document.addEventListener('keydown',e=>{if(view!=='book'||document.querySelector('dialog[open]')||document.documentElement.classList.contains('locked'))return;const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;
  if(e.key==='ArrowRight'){e.preventDefault();if(bs.sec==='day')bNav(1)}else if(e.key==='ArrowLeft'){e.preventDefault();if(bs.sec==='day')bNav(-1)}
  else if(e.key==='ArrowUp'||e.key==='ArrowDown'){const wantUp=e.key==='ArrowUp',d=wantUp?-80:80;

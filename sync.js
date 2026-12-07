@@ -77,7 +77,7 @@ function applyOp(o,ctx={}){const now=Date.now(),hab=()=>{const k=typeof o.habit=
  else if(o.op==='rename'){const h=hab();if(o.name)h.name=o.name}
  else if(o.op==='task'&&o.title&&typeof mk==='function'){const l=LN[o.list]?o.list:'focus';
   if(o.id&&(items.some(x=>x.id===o.id)||(S.tomb&&S.tomb.items&&S.tomb.items[o.id]!==undefined)))return;
-  const it=mk(o.title,l,o);if(o.id)it.id=String(o.id);if(typeof o.forder==='number')it.forder=o.forder;items.unshift(it)}
+  const it=mk(o.title,l,o);if(o.id)it.id=String(o.id);if(typeof o.forder==='number')it.forder=o.forder;if(l==='cold'){it.kind='entry';const n=String(o.notes||o.text||o.body||'').trim();if(n)it.notes=n}items.unshift(it)}
  else if(o.op==='upd'&&o.id){const it=items.find(x=>x.id===o.id);if(!it)return; // v90: update an existing task; never deletes, never changes done
   if(typeof o.title==='string'&&o.title.trim())it.title=o.title.trim();
   if(o.list&&LN[o.list]){it.list=o.list;if(o.list!=='focus')it.top=false}
