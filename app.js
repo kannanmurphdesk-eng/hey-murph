@@ -26,7 +26,7 @@ function canIn(l){if(CAPPED.includes(l)&&openIn(l).length>=CAP){toast(LN[l]+' is
 const canFocus=()=>canIn('focus');
 const subsOf=o=>{const a=Array.isArray(o.subs)?o.subs:Array.isArray(o.subtasks)?o.subtasks:[];return a.map(s=>typeof s==='string'?{t:s,done:false}:{t:String(s.t||s.title||''),done:!!s.done}).filter(s=>s.t)};
 function mk(title,list,o={}){return{id:uid(),title:title.trim(),list,tags:(o.tags||[]).filter(t=>TAGS.includes(t)),due:o.due||'',customer:(o.customer||'').trim(),top:!!o.top&&list==='focus',done:!!o.done,created:Date.now(),doneAt:o.done?Date.now():null,...(subsOf(o).length?{subs:subsOf(o)}:{}),...(o.important?{important:true}:{}),...(o.urgent?{urgent:true}:{}),...(o.topic?{topic:String(o.topic)}:{}),...(o.cm?{cm:String(o.cm)}:{}),...(o.month?{month:String(o.month)}:{}),...(o.col?{col:String(o.col)}:{})}}
-function add(title,list,extra={}){if(!title.trim())return false;if(!canIn(list))return false;const i=mk(title,list,extra);if(list==='focus'){const ty=FTYPEMAP[extra.taskType]||extra.taskType;if(FTYPE.includes(ty))i.taskType=ty;if(FSTAT.includes(extra.status)){i.status=extra.status;if(i.status==='Done'){i.done=true;i.doneAt=Date.now()}}}if(list==='cold'){i.kind='entry';const n=String(extra.notes||extra.text||extra.body||'').trim();if(n)i.notes=n}items.push(i);save();render();return true}
+function add(title,list,extra={}){if(!title.trim())return false;if(!canIn(list))return false;const i=mk(title,list,extra);if(list==='focus'){const ty=FTYPEMAP[extra.taskType]||extra.taskType;if(FTYPE.includes(ty))i.taskType=ty;if(FSTAT.includes(extra.status)){i.status=extra.status;if(i.status==='Done'){i.done=true;i.doneAt=Date.now()}}}if(list==='cold'){i.kind='entry';const n=String(extra.notes||extra.text||extra.body||'').trim();if(n)i.notes=n}if(list==='po'){if(extra.cm!=null&&extra.cm!=='')i.cm=String(extra.cm);if(extra.stage)i.stage=String(extra.stage)}items.push(i);save();render();return true}
 function move(id,to){const i=items.find(x=>x.id===id);if(i&&i.list==='focus'&&!i.done&&to!=='focus')return render();if(!to||to===i.list||!canIn(to))return render();i.list=to;if(to!=='focus')i.top=false;save();render()}
 function toggleDone(id){const i=items.find(x=>x.id===id);if(i.done&&!canIn(i.list))return;i.done=!i.done;i.doneAt=i.done?Date.now():null;if(i.done)i.top=false;if(i.list==='focus')i.status=i.done?'Done':'Yet to start';save();render()}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
@@ -45,6 +45,7 @@ function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','
 // v93: reversed: Calendar tab shows the month grid only (list view and toggle removed).
 // v94: light theme; calendar grid filled by travel type (Out station blue, Local green, softer Office/WO/Holiday/Leave) with a legend.
 // v95: Dashboard mini month uses the same travel-type fills.
+// v99g: PO funnel, Delivery and Payment are their own bookmark sheets (flow items stay out of task views). Tasks and Cold Storage share one bookmark. Notes for tomorrow show clearly on the next day as “From yesterday”.
 // v99f: The Today/Yesterday/Tomorrow label is only on those three Day pages. Jump controls say “Back to today”, not “Today”. Dates use Asia/Calcutta, not UTC. Mini-calendar highlights only the current local date.
 // v99e: Notes for tomorrow carry to the next day's Today's tasks (ticks only on D+1). Day folds replace yesterday/tomorrow chips. Yesterday/Today/Tomorrow labels only for those three dates. Cold Storage is a journal of text entries.
 // v99d: Day and book boxes default to a clean reading view; ✎ opens edit view for that box. Boxes grow with content (no clipping). Phone: the page half scrolls; up/down swipe between halves only at the scroll ends.
@@ -275,7 +276,7 @@ function nextQuote(){qi=(qi+1)%QUOTES.length;showQuote()}
 $('#quote').addEventListener('click',nextQuote);$('#quote').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();nextQuote()}});
 function greet(){const d=new Date(),h=d.getHours();$('#greet').textContent=(h<5?'Good night':h<12?'Good morning':h<17?'Good afternoon':'Good evening')+', sir';
  $('#dateLine').innerHTML=esc(d.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'}))+'<span class="tagl"> · One mind. One target.</span>'}
-const APPV='v99f';$('#appVer').textContent=APPV;greet();showQuote();
+const APPV='v99g';$('#appVer').textContent=APPV;greet();showQuote();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 render();
