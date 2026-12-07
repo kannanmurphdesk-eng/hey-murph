@@ -196,11 +196,11 @@ html:has(body.bookv){background:#fff}
 .b-tab{flex:0 1 66px}
 .b-rib{position:absolute;top:max(6px,env(safe-area-inset-top));right:4px;z-index:41;width:38px;height:42px;border-radius:0 0 10px 10px!important;background:#ef5b4f!important;color:#fff;font-size:18px;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(0,0,0,.18)!important;cursor:pointer;clip-path:polygon(0 0,100% 0,100% 100%,50% 82%,0 100%);padding-bottom:6px!important;opacity:.85}
 .b-rib.on{opacity:1}
-.b-goto-pop{position:absolute;top:max(8px,env(safe-area-inset-top));right:48px;z-index:41;background:#fff;border:1.5px solid #cdd2e2;border-radius:14px;padding:6px 10px;box-shadow:0 8px 24px rgba(20,30,70,.18);font:700 13px var(--ui);color:#1e2a5a;transform:translate3d(0,-140%,0);opacity:0;pointer-events:none;transition:transform .3s cubic-bezier(.2,.8,.2,1),opacity .2s}
-.b-goto-pop.on{transform:none;opacity:1;pointer-events:auto}
-.b-goto-pop input{font:600 13px var(--ui)!important;border:1.5px solid #cdd2e2!important;border-radius:8px!important;padding:3px 6px!important;margin-left:6px;background:#f6f8ff!important}
 .b-clock{font:700 13px var(--ui);color:#1e2a5a;margin-right:6px}
-.b-goto{position:relative;display:inline-flex;align-items:center;justify-content:center;width:26px;height:22px;border:1.5px solid #cdd2e2;border-radius:8px;background:#f6f8ff;font-size:13px;cursor:pointer;vertical-align:middle;margin-right:4px;overflow:hidden}
+.b-goto{position:relative;display:inline-flex;align-items:center;justify-content:center;width:26px;height:22px;border:1.5px solid #cdd2e2;border-radius:8px;background:#f6f8ff;color:#1e2a5a;cursor:pointer;vertical-align:middle;margin-right:4px;overflow:hidden;flex:none}
+.b-goto .b-binoc{display:block;pointer-events:none}
+.b-goto-in{position:absolute;top:10px;right:14px;z-index:6}
+#book.b-phone .b-goto-in{top:10px;right:40px}
 .b-goto input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
 .b-goto input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .b-mini{flex:0 0 190px!important;padding:5px 8px 6px!important}
@@ -236,7 +236,6 @@ html:has(body.bookv){background:#fff}
 #book.b-phone .b-tabs.r{width:120px}
 #book.b-phone .b-tabs.r .b-tab{width:106px;font-size:11.5px}
 #book.b-phone .b-tabs.r .b-tab.on{width:118px}
-.b-goto-pop{right:136px;white-space:nowrap;display:flex;align-items:center}#book.b-phone .b-goto-pop{right:124px;font-size:12px}
 
 /* v99: Day page Top 3 are free write-in lines */
 .b-pri{position:relative}
@@ -265,3 +264,15 @@ html:has(body.bookv){background:#fff}
 .b-vnav:hover{background:#fff}
 #book{touch-action:none}
 #book .b-body,#book .b-ruled,#book textarea{touch-action:pan-y}
+
+/* v99c: Refresh + version, always reachable next to the bookmark ribbon */
+.b-ref{position:absolute;top:max(8px,env(safe-area-inset-top));right:46px;z-index:41;display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 9px 0 8px;border:1.5px solid #cdd2e2;border-radius:14px;background:#fffdf8;color:#1e2a5a;font:700 12px var(--ui);box-shadow:0 2px 8px rgba(30,40,80,.1);cursor:pointer;white-space:nowrap}
+.b-ref small{font:600 11px BkLora,Georgia,serif;color:#b3201f}
+.b-ref.busy{opacity:.65;pointer-events:none}
+.b-ref:hover{background:#fff}
+#book.b-bm .b-ref{left:max(12px,env(safe-area-inset-left));right:auto}
+#book.b-phone .b-ref{right:44px;height:26px;padding:0 8px;font-size:11px}
+#book.b-phone .b-ref-lab{display:none}
+#book.b-phone .b-ref small{font-size:11px}
+#bkBar [data-bkref]{font:700 12px var(--ui);color:#1e2a5a}
+#bkBar [data-bkref] small{font:600 11px BkLora,Georgia,serif;color:#b3201f;margin-left:2px}

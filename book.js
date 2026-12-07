@@ -2,7 +2,7 @@
 // ===== v98: The whole app is a book (linear pages). Only Customer Universe keeps the old screen. =====
 // v97 introduced Day / Month / task-type / Cold Storage pages.
 // UI over existing data (items, habits day log, journal, meta.importantDates).
-// v99c: Day page starts blank (only Pending and Today's events auto-fill). Swipe/←→ move through days (including tomorrow). On phone the right page slides up from below (↑↓); other sections open from bookmarks.
+// v99c: Day page starts blank (only Pending and Today's events auto-fill). Swipe/←→ move through days (including tomorrow). On phone the right page slides up from below (↑↓); other sections open from bookmarks. Refresh button re-syncs Dropbox and applies a waiting app update in one tap.
 // v99: Day page boxes have free write-in lines stored per day in meta.book (Top 3, today's/pending extras, calls, events, notes).
 // New day-page fields are additive in meta.book.d[key] (key = YYYY-MM-DD or YYYY-MM): {calls:[{t,done}], notes, tmr, ev:[{tm,t,done}], goals:[{t,done}], pri:[{t,done}×3], tdy:[{t,done}], pend:[{t,done}], updatedAt}.
 if(!TAGS.includes('thankless')){TAGS.push('thankless');TC.thankless='#a98bf0'}
@@ -47,9 +47,11 @@ function bItem(i,extra=''){const tg=(i.tags||[]).map(t=>BKSHORT[t]).filter(Boole
 const bBlank=n=>Array.from({length:Math.max(0,n)},()=>`<div class="b-ln blank"><span class="b-cb nb"></span><span class="t">&nbsp;</span></div>`).join('');
 const bAddLn=(kind,ph,extra='')=>`<div class="b-ln"><span class="b-cb nb"></span><input class="b-add" data-badd="${kind}" ${extra} placeholder="${esc(ph)}" maxlength="200" enterkeyhint="done"></div>`;
 const bDots=d=>{const w=new Date(d+'T12:00').getDay();return`<span class="b-dots">${'SMTWTFS'.split('').map((x,k)=>`<u class="${k===w?'on':''}">${x}</u>`).join('')}</span>`};
+const bBinoc='<svg class="b-binoc" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="15.5" r="3.5"/><circle cx="17.5" cy="15.5" r="3.5"/><path d="M6.5 12V7.2A2.2 2.2 0 0 1 8.7 5h1.3M17.5 12V7.2A2.2 2.2 0 0 0 15.3 5h-1.3M10 5h4M9.5 15.5h5"/></svg>';
+function bGotoCtrl(){const v=bs.sec==='day'?bs.key:today();return`<label class="b-goto" title="Go to date">${bBinoc}<input type="date" data-bgoto="1" value="${v}" aria-label="Go to date"></label>`}
 // ---------- Day ----------
 function bDay(D){const t=today(),lg=bLog(D),dd=bGet(D),h=bLogH();
- const hd=`<div class="b-hd"><div class="b-title">Daily Planner<small>Hey Murph · Day page</small></div><div class="b-date"><span>Date:</span> <b>${bLong(D)}</b>${D!==t?'<button type="button" class="b-today" data-btoday="1">Today</button>':''}<br><span class="b-clock" data-bkclock="1">${bkTime()}</span><label class="b-goto" title="Go to date">📅<input type="date" data-bgoto="1" value="${D}" aria-label="Go to date"></label>${bDots(D)}</div></div>`;
+ const hd=`<div class="b-hd"><div class="b-title">Daily Planner<small>Hey Murph · Day page</small></div><div class="b-date"><span>Date:</span> <b>${bLong(D)}</b>${D!==t?'<button type="button" class="b-today" data-btoday="1">Today</button>':''}<br><span class="b-clock" data-bkclock="1">${bkTime()}</span>${bGotoCtrl()}${bDots(D)}</div></div>`;
  let ev='';for(const x of(typeof idOn==='function'?idOn(D):[]))ev+=`<div class="b-ev"><time>★</time><span class="t">${esc(x.text||'Important date')}</span></div>`;
  if(lg&&(lg.type||lg.place||lg.plan))ev+=`<div class="b-ev"><time>${esc((lg.type&&typeof dlName==='function'&&dlName(lg.type))||'Note')}</time><span class="t">${esc([lg.place,lg.plan||lg.act].filter(Boolean).join(' · ')||'Day log')}</span></div>`;
  bList(dd.ev).forEach((x,k)=>{ev+=`<div class="b-ev${x.done?' dn':''}">${bCb(x.done,`data-bfree="ev" data-bi="${k}"`)}<time>${esc(x.tm||'•')}</time><input class="b-add" data-bfreet="ev" data-bi="${k}" value="${esc(x.t)}" maxlength="200" enterkeyhint="done" aria-label="Event ${k+1}"><button type="button" class="b-x" data-bfrex="ev" data-bi="${k}" aria-label="Clear">×</button></div>`});
@@ -162,7 +164,7 @@ function bkSettings(){const sl=($('#syncLine')||{}).textContent||'Sync status un
  const tr=bCard('peach','Travel data',`<div class="b-mut">Day log types and customers for the month shown on the Calendar page.</div><div class="b-btns"><button type="button" class="b-btn" data-bkset="csv">Export month CSV</button></div>`);
  const L=hd+sync+hab+tr;
  const order=bCard('butter','The day flow',`<div class="b-mut">The book itself is your days. Swipe left or right (phone) or press ← → (computer) to go to yesterday or tomorrow — future days included. On the phone, swipe up to bring that day’s other page up from below (habits, notes, journal), and swipe down to go back. Scrolling inside a card still just scrolls the card.</div>`);
- const how=bCard('lav','Bookmarks for the rest',`<div class="b-mut">Focus List, Tasks, the type pages, Cold Storage, Calendar, Customer Universe and Settings open from the 🔖 bookmark ribbon (or the B key on a computer). Each of those pages has a Today button to return to today’s Day page. Open a date from the Calendar, the small month, or Go to date, and you land on that day in the flow.</div>`);
+ const how=bCard('lav','Bookmarks for the rest',`<div class="b-mut">Focus List, Tasks, the type pages, Cold Storage, Calendar, Customer Universe and Settings open from the 🔖 bookmark ribbon (or the B key on a computer). Each of those pages has a Today button to return to today’s Day page. The ↻ Refresh button (with the version next to it) syncs from Dropbox and, if a newer app is waiting, updates and reloads in one tap. Open a date from the Calendar, the small month, or Go to date, and you land on that day in the flow.</div>`);
  return{L,R:order+how}}
 // ---------- linear frame ----------
 function bSpreadOf(){const s=bs;if(s.sec==='day')return bDay(s.key);if(s.sec==='focus')return bkFocus();if(s.sec==='tasks')return bkTasks();if(s.sec==='month')return bMonth(s.key);if(s.sec==='types')return bTypes(s.key);if(s.sec==='settings')return bkSettings();s.key=Math.min(s.key,bColdN()-1);return bCold(s.key)}
@@ -189,17 +191,18 @@ function bFeet(ph){const todayB='<span class="b-pgn" data-btoday="1">📖 Today<
 let bkRib=false;
 function bTabs(ph){const act=bs.sec==='types'?'t'+(2*bs.key+(ph&&bs.side==='R'?1:0)):bs.sec;
  const R=[['day','Today','Today','#ffb3a6'],['focus','Focus List','Focus','#ffd0a6'],['tasks','Tasks','Tasks','#c9ecb8'],...BKT.map((t,k)=>['t'+k,t.n.replace('Preventive Damage Control','PDC').replace('Damage Control','DC'),t.k,t.tc]),['cold','Cold Storage','Cold','#a8dcec'],['month','Calendar','Cal','#a9d4f5'],['cust','Customers','Cust','#1e2a5a'],['settings','Settings','⚙','#1e2a5a']];
- return`<button type="button" class="b-rib${bkRib?' on':''}" data-bkrib="1" aria-label="Bookmarks and go to date" title="Bookmarks">🔖</button>
- <div class="b-goto-pop${bkRib?' on':''}"><label>📅 Go to date <input type="date" data-bgoto="1" value="${bs.sec==='day'?bs.key:today()}"></label></div>
+ const ver=typeof APPV!=='undefined'?APPV:'';
+ return`<button type="button" class="b-ref" data-bkref="1" title="Refresh: sync from Dropbox, and update the app if a new version is waiting">↻ <span class="b-ref-lab">Refresh</span> <small>${esc(ver)}</small></button>
+ <button type="button" class="b-rib${bkRib?' on':''}" data-bkrib="1" aria-label="Bookmarks" title="Bookmarks">🔖</button>
  <nav class="b-tabs r${bkRib?' on':''}" aria-hidden="${bkRib?'false':'true'}">${R.map(([k,n,s,c])=>`<button type="button" class="b-tab${k===act?' on':''}${c==='#1e2a5a'?' app':''}" style="background:${c}" data-btab="${k}" tabindex="${bkRib?0:-1}">${ph?s:n}</button>`).join('')}</nav>`}
 function renderBook(force){const el=$('#book');if(!el)return;el.hidden=false;
  const ae=document.activeElement;if(!force&&ae&&el.contains(ae)&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)){bPend=true;return}bPend=false;
  const ph=!bSpread(),S=bSpreadOf();if(!ph)bs.side='L';
  const jt=$('#bJText'),keepJ=jt&&jt.value;
  const rings=Array.from({length:26},(_,k)=>`<i style="top:${24+k*40}px"></i>`).join(''),holes=Array.from({length:24},(_,k)=>`<i style="top:${26+k*56}px"></i>`).join('');
- const ft=bFeet(ph);
- el.className=ph?(bs.side==='R'?'b-phone b-up':'b-phone'):'b-spread';
- el.innerHTML=`<div class="b-book"><div class="b-pg b-L">${S.L}${ft.L}<span class="b-curl"></span></div><div class="b-spine">${rings}</div><div class="b-pg b-R">${S.R}${ft.R}<span class="b-curl"></span></div><div class="b-holes">${holes}</div></div>${bTabs(ph)}`;
+ const ft=bFeet(ph),goto=bs.sec==='day'?'':`<div class="b-goto-in">${bGotoCtrl()}</div>`;
+ el.className=(ph?(bs.side==='R'?'b-phone b-up':'b-phone'):'b-spread')+(bkRib?' b-bm':'');
+ el.innerHTML=`<div class="b-book"><div class="b-pg b-L">${S.L}${ft.L}${goto}<span class="b-curl"></span></div><div class="b-spine">${rings}</div><div class="b-pg b-R">${S.R}${ft.R}${goto}<span class="b-curl"></span></div><div class="b-holes">${holes}</div></div>${bTabs(ph)}`;
  if(keepJ&&$('#bJText'))$('#bJText').value=keepJ}
 // ---------- smooth page turn (Web Animations, transforms only) ----------
 const BKDUR=560,BKEASE='cubic-bezier(.33,.0,.2,1)';
@@ -247,15 +250,34 @@ function bSlide(dir,y0){const el=$('#book');if(bSpread()||!el)return;
  setTimeout(()=>{if(bkBusy){bs.side=dir>0?'R':'L';renderBook(true);bkBusy=false}},900)}
 function bGo(sec,key,side){bkRib=false;if(sec==='cust')return bkGoCust();const fwd=!(sec==='day'&&bs.sec==='day'&&key<bs.key);bTurn(fwd?1:-1,()=>{bs={sec,key,side:side||'L'}})}
 function bRedraw(){renderBook(true)}
+let bkRefBusy=false;
+async function bkSwUpdate(){if(!('serviceWorker' in navigator))return false;
+ const reg=await navigator.serviceWorker.getRegistration();if(!reg)return false;
+ navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload(),{once:true});
+ try{await Promise.race([reg.update(),new Promise(r=>setTimeout(r,5000))])}catch(e){}
+ if(reg.waiting){reg.waiting.postMessage({type:'skipWaiting'});setTimeout(()=>location.reload(),700);return true}
+ if(reg.installing){return await new Promise(res=>{const i=reg.installing,t=setTimeout(()=>res(false),5000);
+  i.addEventListener('statechange',()=>{if(i.state==='installed'){if(reg.waiting)reg.waiting.postMessage({type:'skipWaiting'});clearTimeout(t);setTimeout(()=>{location.reload();res(true)},400)}
+   else if(i.state==='activated'){clearTimeout(t);setTimeout(()=>location.reload(),200);res(true)}})})}
+ return false}
+async function bkRefresh(){if(bkRefBusy)return;bkRefBusy=true;document.querySelectorAll('[data-bkref]').forEach(x=>x.classList.add('busy'));toast('Refreshing…');
+ try{if(window.HMSync&&typeof HMSync.sync==='function'){await Promise.race([HMSync.sync(),new Promise(r=>setTimeout(r,12000))])}else{const s=$('#syncBtn');if(s)s.click();await new Promise(r=>setTimeout(r,2000))}
+  if(await bkSwUpdate()){toast('Updating the app…');return}
+  const st=window.HMSync&&HMSync.state&&HMSync.state();
+  toast(st==='off'?'Connect Dropbox to sync':st==='offline'?'Offline — will sync later':st==='error'?'Sync error — app checked':st==='nocfg'?'Sync not configured':'Refreshed');
+  if(view==='book')renderBook(true);else if(typeof render==='function')render()}
+ catch(e){toast('Refresh failed')}
+ finally{bkRefBusy=false;document.querySelectorAll('[data-bkref]').forEach(x=>x.classList.remove('busy'))}}
 function bkOpenBook(sec,key){bkRib=false;bs={sec,key,side:'L'};view='book';render()}
 // customers screen keeps the old look; a small bar leads back into the book
-(function(){const b=document.createElement('div');b.id='bkBar';b.innerHTML='<button type="button" data-k="month">‹ Calendar</button><button type="button" data-k="day">📖 Today</button><button type="button" data-k="settings">Settings ›</button>';document.body.appendChild(b);
- b.addEventListener('click',e=>{const k=(e.target.closest('[data-k]')||{}).dataset;if(!k||!k.k)return;bkOpenBook(k.k,k.k==='day'?today():k.k==='month'?today().slice(0,7):0)})})();
+(function(){const b=document.createElement('div');b.id='bkBar';b.innerHTML='<button type="button" data-k="month">‹ Calendar</button><button type="button" data-k="day">📖 Today</button><button type="button" data-k="settings">Settings ›</button><button type="button" data-bkref="1">↻ Refresh <small>'+ (typeof APPV!=='undefined'?APPV:'') +'</small></button>';document.body.appendChild(b);
+ b.addEventListener('click',e=>{if(e.target.closest('[data-bkref]')){bkRefresh();return}const k=(e.target.closest('[data-k]')||{}).dataset;if(!k||!k.k)return;bkOpenBook(k.k,k.k==='day'?today():k.k==='month'?today().slice(0,7):0)})})();
 // ---------- events ----------
 const bk=$('#book');
 bk.addEventListener('click',e=>{const q=s=>e.target.closest(s),D=bs.key;let b;
+ if(b=q('[data-bkref]')){bkRefresh();return}
  if(b=q('[data-bkrib]')){bkRib=!bkRib;return bRedraw()}
- if(bkRib&&!q('.b-tabs')&&!q('.b-goto-pop')){bkRib=false;bRedraw();return}
+ if(bkRib&&!q('.b-tabs')&&!q('.b-ref')&&!q('.b-goto')){bkRib=false;bRedraw();return}
  if(b=q('[data-bnav]'))return bNav(+b.dataset.bnav);
  if(b=q('[data-bside]'))return bSlide(+b.dataset.bside);
  if(b=q('[data-bcold]')){const d=+b.dataset.bcold,k=bs.key+d,N=bColdN();if(k<0||k>=N)return;return bTurn(d,()=>{bs={sec:'cold',key:k,side:'L'}})}
@@ -319,7 +341,7 @@ bk.addEventListener('focusout',e=>{const n=e.target.closest('[data-bnote]');if(n
 // swipe: horizontal (days, follow the finger + page-flip); vertical on phone (right page slides up from below). Card scrolling is not hijacked.
 let bTX=null;
 function bResetTx(p){if(!p)return;p.style.transition='';p.style.transform='';p.style.zIndex='';p.style.willChange=''}
-bk.addEventListener('touchstart',e=>{if(e.touches.length!==1||bkBusy){bTX=null;return}const t=e.touches[0];bTX={x:t.clientX,y:t.clientY,ts:performance.now(),f:/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||!!e.target.closest('.b-tabs,.b-goto-pop'),axis:0,p:null,target:e.target}},{passive:true});
+bk.addEventListener('touchstart',e=>{if(e.touches.length!==1||bkBusy){bTX=null;return}const t=e.touches[0];bTX={x:t.clientX,y:t.clientY,ts:performance.now(),f:/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||!!e.target.closest('.b-tabs,.b-goto,.b-ref'),axis:0,p:null,target:e.target}},{passive:true});
 bk.addEventListener('touchmove',e=>{if(!bTX||bTX.f)return;const t=e.touches[0],dx=t.clientX-bTX.x,dy=t.clientY-bTX.y;
  if(!bTX.axis){if(Math.abs(dx)<10&&Math.abs(dy)<10)return;
   if(Math.abs(dy)>Math.abs(dx)){if(bSpread()||bCanScroll(bTX.target,dy)||(dy<0&&bs.side==='R')||(dy>0&&bs.side==='L')){bTX.f=true;return}

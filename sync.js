@@ -124,7 +124,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 addEventListener('pagehide',()=>{if(isPend()){stamp();sync()}});addEventListener('focus',()=>schedule(300));
 setInterval(()=>{if(isPend()&&!busy&&navigator.onLine)schedule(0)},60000);
 setInterval(()=>{if(state==='synced')ui()},60000);
-window.HMSync={connect,linked:()=>!!(key&&S.rt),stamp,state:()=>state};
+window.HMSync={connect,linked:()=>!!(key&&S.rt),stamp,state:()=>state,sync};
 stamp();ui(!key?'nocfg':S.rt?'idle':'off');
 (async()=>{try{await handleRedirect()}catch(e){ui('error',e.message)}sync();
  if(key&&!S.rt){const w=document.createElement('div');w.id='welcome';w.innerHTML=`<div class="wc-in"><img src="icons/logo.png" alt="" class="wc-logo"><h2>${localStorage.getItem('heymurph.welcomed')?'Connect Dropbox':'Hey Aspirants!'}</h2><p>Welcome to Hey Murph. Your focus list, habits and journal, in one place.</p>
