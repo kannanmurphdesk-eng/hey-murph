@@ -3,8 +3,9 @@
 
 What it does
   Reads a COPY of heymurph-data.json (never writes it), looks at the earlier days of the book and finds
-  written-but-not-ticked lines (Today's tasks, Top 3, Calls and emails, Notes for tomorrow, Pending, and the
-  six task pages DC / PDC / Overdue / Necessary / Quick Wins / Thankless; Focus List has no ticks so it is skipped)
+  written-but-not-ticked lines on DAY pages dated before today (Today's tasks, Top 3, Calls and emails,
+  Notes for tomorrow, Pending). v100e: task-page lines (DC, PDC, Overdue, Necessary, QW, Thankless) and anything
+  dated today or later are never carried; the app also hides such entries already in older notes files
   plus Kannan -> Murph notes Murph has not acknowledged.  New items are appended for today's date by writing a
   NEW immutable file  murph-notes/<timestamp>-carry.json  next to heymurph-data.json.  Nothing existing is
   ever edited, overwritten or deleted.  The app reads every file in /murph-notes and merges them.
@@ -134,9 +135,8 @@ def plan(data, notes, today, days=30):
                     k = tkey(e['t'])
                     if e.get('done'):
                         donetx[k] = max(donetx.get(k, ''), src)
-                    else:
-                        openi.append({'id': k, 'src': src, 'sec': name,
-                                      't': ' '.join(str(e['t']).split()), 'kind': 'open', 'tk': True})
+                    # v100e: unticked task-page lines are NOT carried (standing lists on their own pages);
+                    # a ticked one still counts as "done elsewhere" for the same text on a day page.
     # 3. Kannan -> Murph notes not acknowledged
     km = []
     for D in sorted(x for x in d if DATE_OK(x) and x <= today):

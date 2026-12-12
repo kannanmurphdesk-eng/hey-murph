@@ -37,3 +37,9 @@ Task-page lines have no date of their own: "from" shows the page's last-edited d
 * Matching is by normalised text, so a typo or reworded duplicate ("Raichr Claim" vs "Raichur claim") is treated as a different line — Kannan clears it with ×.
 * A cleared/ticked line with exactly the same text is not re-carried later, even if Kannan writes it again.
 * The app reads `murph-notes` when it syncs (open/refresh) and when the Murph page opens (at most every 30 s).
+
+## v100e rule (12 Dec 2026)
+Kannan: only yesterday and earlier pending. Carried items come only from DAY pages dated before the Murph page's date
+(Today's tasks, Top 3, Calls and emails, Notes for tomorrow, Pending). Task-page lines (DC, PDC, Overdue, Necessary, QW,
+Thankless) and anything dated today or later are never carried. The app hides such entries already present in older notes
+files on display; those files are left untouched.
