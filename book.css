@@ -388,3 +388,14 @@ textarea.b-add{resize:none;overflow:hidden;min-height:23px;display:block;width:1
 .b-fold{touch-action:none}
 @media (prefers-reduced-motion:reduce){.b-mag{display:none}}
 .b-tk.nt .b-fn{margin-right:2px}
+
+/* v100d: Murph page — Kannan's writing is BLUE, Murph's is BLACK */
+.slate{--bg:#fff;--bd:#6b7280}
+.b-card.slate>h3{color:#111}
+.b-card.b-kb .b-ruled,.b-card.b-kb .b-read,.b-card.b-kb textarea{color:#1d4ed8!important;-webkit-text-fill-color:#1d4ed8}
+.b-card.b-kb .b-ruled::placeholder{color:rgba(29,78,216,.45);-webkit-text-fill-color:rgba(29,78,216,.45)}
+.b-card.b-mk .t,.b-card.b-mk .b-read,.b-card.b-mk .b-msrc,.b-card.b-mk .b-mst{color:#111}
+.b-msrc{display:block;font:600 10.5px var(--ui);opacity:.6;margin-top:1px}
+.b-mst{font:600 11px var(--ui);color:#6b7280;margin:0 0 4px}.b-mst.ok{color:#1c7a34}
+.b-mxc{flex:none;border:0;background:none;color:#6b7280;font:700 16px var(--ui);cursor:pointer;padding:0 4px;opacity:.65}.b-mxc:hover{opacity:1}
+.b-mnote{padding:6px 4px 0;font-size:12.5px}

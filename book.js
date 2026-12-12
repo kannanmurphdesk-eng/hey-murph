@@ -24,7 +24,8 @@ const BKTP=[{id:'focus',n:'Focus List',k:'Focus',noTick:true,c:'salmon',tc:'#ffd
  {id:'dc',n:'Damage Control',k:'DC',c:'coral',tc:'#ff9d9d',d:BKT[0].d},{id:'pdc',n:'Preventive Damage Control',k:'PDC',c:'peach',tc:'#ffc98f',d:BKT[1].d},
  {id:'od',n:'Overdue',k:'OD',c:'butter',tc:'#ffe36e',d:BKT[2].d},{id:'nt',n:'Necessary',k:'NT',c:'sage',tc:'#b3dfa4',d:BKT[3].d},
  {id:'qw',n:'Quick Wins',k:'QW',c:'mint',tc:'#9fe3cc',d:BKT[4].d},{id:'th',n:'Thankless',k:'TH',c:'lav',tc:'#cdbcf5',d:BKT[5].d},
- {id:'po',n:'PO funnel',k:'PO',c:'sky',tc:'#a8dcec',sheet:1},{id:'del',n:'Delivery',k:'Del',c:'peach',tc:'#ffe0bd',sheet:1},{id:'pay',n:'Payment',k:'Pay',c:'pink',tc:'#fbd0e4',sheet:1}];
+ // v100d: the PO funnel page is hidden (removed from the book and bookmarks); its data (items list 'po', sheet-po) is kept untouched in the data file
+ {id:'del',n:'Delivery',k:'Del',c:'peach',tc:'#ffe0bd',sheet:1},{id:'pay',n:'Payment',k:'Pay',c:'pink',tc:'#fbd0e4',sheet:1}];
 const BKTN=Math.ceil(BKTP.length/2),BKBOX=10,BKCU=12;
 const bKeyOf=el=>{const h=el&&el.closest&&el.closest('[data-bkey]');return h?h.dataset.bkey:bs.key};
 const BKCOLD=12,BKOUT=8;
@@ -94,7 +95,24 @@ const bBlank=n=>Array.from({length:Math.max(0,n)},()=>`<div class="b-ln blank"><
 const bAddLn=(kind,ph,extra='')=>`<div class="b-ln"><span class="b-cb nb"></span><textarea class="b-add" data-badd="${kind}" ${extra} placeholder="${esc(ph)}" maxlength="500" rows="1" enterkeyhint="done"></textarea></div>`;
 const bDots=d=>{const w=new Date(d+'T12:00').getDay();return`<span class="b-dots">${'SMTWTFS'.split('').map((x,k)=>`<u class="${k===w?'on':''}">${x}</u>`).join('')}</span>`};
 const bBinoc='<svg class="b-binoc" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="15.5" r="3.5"/><circle cx="17.5" cy="15.5" r="3.5"/><path d="M6.5 12V7.2A2.2 2.2 0 0 1 8.7 5h1.3M17.5 12V7.2A2.2 2.2 0 0 0 15.3 5h-1.3M10 5h4M9.5 15.5h5"/></svg>';
-function bGotoCtrl(){const v=bs.sec==='day'?bs.key:today();return`<label class="b-goto" title="Go to date">${bBinoc}<input type="date" data-bgoto="1" value="${v}" aria-label="Go to date"></label>`}
+function bGotoCtrl(){const v=(bs.sec==='day'||bs.sec==='mp')?bs.key:today();return`<label class="b-goto" title="Go to date">${bBinoc}<input type="date" data-bgoto="1" value="${v}" aria-label="Go to date"></label>`}
+// ---------- Murph page (v100d): the bridge between Kannan and Murph ----------
+const bMK='heymurph.murph.v1';
+function bMd(){try{return JSON.parse(localStorage.getItem(bMK))||{}}catch(e){return{}}}
+let bMpAt=0;function bMpPing(){const n=Date.now();if(n-bMpAt<30000)return;bMpAt=n;try{if(window.HMMurph)window.HMMurph()}catch(e){}}
+const bMpTm=ts=>{if(!ts)return'';try{return new Date(ts).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true,timeZone:'Asia/Calcutta'})}catch(e){return''}};
+function bMp(D){bMpPing();const t=today(),dd=bGet(D),M=bMd(),md=(M.days||{})[D]||{},ak=(M.acks||{})[D],mx=dd.mx||{};
+ const rel=D===t?'Today':D===bAdd(t,-1)?'Yesterday':D===bAdd(t,1)?'Tomorrow':'';
+ const hd=`<div class="b-hd"><div class="b-title">Murph page<small>Hey Murph · the bridge between Kannan and Murph</small></div><div class="b-date"><span>Date:</span> <b>${bLong(D)}</b>${rel?`<span class="b-rel" data-brel="${rel}">${rel}</span>`:''}${D!==t?'<button type="button" class="b-today" data-btoday="1">← Back to today</button>':''}${bEdAllBtn()}<br>${bGotoCtrl()}${bDots(D)}</div></div>`;
+ const km=dd.km||'',st=km.trim()?(ak&&window.SyncCore&&ak.h===SyncCore.textHash(km)?'<div class="b-mst ok">✓ Murph has read this</div>':'<div class="b-mst">Waiting for Murph</div>'):'';
+ const L=hd+bCard('sky b-kb','Kannan → Murph <em>write here for Murph’s attention</em>',st+bNoteView('km','km',km,'Write to Murph — anything you want him to look at…'),false,'km');
+ const nl=(md.notes||[]).slice().sort((a,b)=>(a.ts||0)-(b.ts||0)).map(n=>`<div class="b-ln"><span class="b-cb nb"></span><span class="t">${bReadTxt(n.t)}${n.ts?`<small class="b-msrc">${esc(bMpTm(n.ts))}</small>`:''}</span></div>`).join('');
+ const car=(md.carried||[]).filter(c=>!(mx[c.id]&&mx[c.id].clr)),open=car.filter(c=>!(mx[c.id]&&mx[c.id].done)).length;
+ const cl=car.map(c=>{const dn=!!(mx[c.id]&&mx[c.id].done);return`<div class="b-ln${dn?' dn':''}">${bCb(dn,`data-bmx="${esc(c.id)}"`)}<span class="t">${bReadTxt(c.t)}<small class="b-msrc">from ${esc(c.src?bShort(c.src):'earlier')}${c.sec?' · '+esc(c.sec):''}</small></span><button type="button" class="b-mxc" data-bmxc="${esc(c.id)}" aria-label="Clear" title="Clear from this list">×</button></div>`}).join('');
+ const R=bCard('slate b-mk','Murph → Kannan <em>notes for your attention</em>',nl||`<div class="b-empty">Nothing from Murph for this day.</div>`,false,'')
+  +bCard('slate b-mk',`Carried over from earlier days${open?` <em>${open} open</em>`:''}`,cl||`<div class="b-empty">Nothing carried over — earlier days are all ticked.</div>`,false,'')
+  +`<div class="b-mut b-mnote">Murph checks earlier days for lines that were written but never ticked, and lists them here so nothing goes unattended. Tick a line when it is done, or × to clear it — it stays in its own day and page. Your writing is blue; Murph’s is black.</div>`;
+ return{L,R,pv:bShort(bAdd(D,-1)),nx:bShort(bAdd(D,1)),fo:bShort(D)}}
 // ---------- Day ----------
 function bDay(D){const t=today(),lg=bLog(D),dd=bGet(D),h=bLogH();
  const rel=D===t?'Today':D===bAdd(t,-1)?'Yesterday':D===bAdd(t,1)?'Tomorrow':'';
@@ -205,7 +223,7 @@ function bkTasks(){const T=openIn('todo').sort((a,b)=>(isOver(b)-isOver(a))||tod
  const add=ed?`<div class="b-ln"><span class="b-cb nb"></span><textarea class="b-add" data-badd="todo" placeholder="+ add a To do" maxlength="500" rows="1" enterkeyhint="done"></textarea><select class="b-tsel" aria-label="Task type">${BKADDT.map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select></div>`:'';
  const done=items.filter(i=>i.done&&i.list==='todo').sort((a,b)=>(b.doneAt||0)-(a.doneAt||0)).slice(0,8);
  const L=hd+bCard('sage b-roomy','To do <em>overdue first</em>',add+ln||'<div class="b-empty">All clear.</div>',false,'todo')+bCard('mint','Done recently <em>tick to undo</em>',done.map(i=>bItem(i)).join('')||'<div class="b-empty">Nothing yet.</div>',true);
- return{L,R:bColdPane(),pv:'Thankless',nx:'PO funnel',fo:'Tasks · Cold'}}
+ return{L,R:bColdPane(),pv:'Thankless',nx:'Delivery',fo:'Tasks · Cold'}}
 function bColdPane(){const L=bColdL(),ed=bIsEd('cold');
  const hd=`<div class="b-hd"><div class="b-title">Cold Storage<small>Hey Murph · journal of entries</small></div><div class="b-date"><span>Entries:</span> <b>${L.length}</b>${bEdAllBtn()}</div></div>`;
  const neu=ed?`<div class="b-cent-new"><textarea class="b-add" data-badd="cold" placeholder="+ new entry — title" maxlength="500" rows="1" enterkeyhint="done"></textarea><textarea class="b-ruled" data-bcoldnew="1" placeholder="write the entry…"></textarea></div>`:'';
@@ -281,11 +299,11 @@ function bCuPage(p){const L=bCuL(),P=bCuPages(),V=window.HMVault||{};
  return hd+bCard('mint b-roomy',`${esc(chunk[0]&&chunk[0].r||'Customers')} <em>${chunk.length} on this page</em>`,rows||'<div class="b-empty">Nothing here.</div>')}
 function bCuSpread(j){return{L:bCuPage(2*j),R:bCuPage(2*j+1),fo:'Customer Universe'}}
 // v100 navigation helpers
-const bNavSec=()=>['day','month','tk','cu'].includes(bs.sec);
+const bNavSec=()=>['day','mp','month','tk','cu'].includes(bs.sec);
 const bPageCount=()=>bs.sec==='tk'?BKTP.length:bs.sec==='cu'?bCuPages():0;
-function bCanNav(dir){if(bs.sec==='day'||bs.sec==='month')return true;if(bs.sec!=='tk'&&bs.sec!=='cu')return false;const k=+bs.key||0;
+function bCanNav(dir){if(bs.sec==='day'||bs.sec==='mp'||bs.sec==='month')return true;if(bs.sec!=='tk'&&bs.sec!=='cu')return false;const k=+bs.key||0;
  if(!bSpread()){const pn=2*k+(bs.side==='R'?1:0)+dir;return pn>=0&&pn<bPageCount()}const N=Math.ceil(bPageCount()/2);return k+dir>=0&&k+dir<N}
-const bDivI=s=>({day:0,month:0,tk:1,cu:2,settings:3})[s]??1;
+const bDivI=s=>({day:0,month:0,mp:.5,tk:1,cu:2,settings:3})[s]??1;
 function bPageLab(side){const k=+bs.key||0,pn=2*k+(side==='R'?1:0);if(bs.sec==='tk'){const P=BKTP[pn];return P?P.n:''}if(bs.sec==='cu')return pn<bCuPages()?'Customer Universe · p.'+(pn+1):'';return''}
 // ---------- Settings ----------
 function bkSettings(){const sl=($('#syncLine')||{}).textContent||'Sync status unknown';
@@ -294,21 +312,21 @@ function bkSettings(){const sl=($('#syncLine')||{}).textContent||'Sync status un
  const hab=bCard('mint','Habits <em>rename here; tick them on the Day page</em>',(H.habits||[]).map((h,k)=>`<div class="b-ln"><span class="b-fn">${k+1}</span><input class="b-add" data-bkhab="${k}" value="${esc(h.name||'')}" maxlength="40" enterkeyhint="done">${h.dl?'<span class="b-tag navy">Day log</span>':''}</div>`).join(''));
  const tr=bCard('peach','Travel data',`<div class="b-mut">Day log types and customers for the month shown on the Calendar page.</div><div class="b-btns"><button type="button" class="b-btn" data-bkset="csv">Export month CSV</button></div>`);
  const L=hd+sync+hab+tr;
- const order=bCard('butter','How the book works',`<div class="b-mut">The book has three divisions: Calendar (day pages and the month), Tasks (Focus List, DC, PDC, Overdue, Necessary, Quick Wins and Thankless — ten open lines each — plus the PO funnel, Delivery and Payment sheets) and Customer Universe. Every page stands alone: only tick boxes and text boxes, nothing linked, except that Events show the Day log and Notes for tomorrow appear on the next day as From yesterday. Lift the folded corner (or swipe, or press ← →) to turn the page; on the phone each page is one screen, and day pages have a second half below (swipe up at the bottom). Boxes open in a reading view; tap ✎ on a box (or Edit on the page) to write, then ✓ Done.</div>`);
- const how=bCard('lav','Bookmarks for the rest',`<div class="b-mut">Calendar, Month, each Tasks page, Customer Universe and Settings open from the 🔖 bookmark ribbon (or the B key on a computer). Each of those pages has a “← Back to today” button to return to today’s Day page. The ↻ Refresh button (with the version next to it) syncs from Dropbox and, if a newer app is waiting, updates and reloads in one tap. Open a date from the Calendar, the small month, or Go to date, and you land on that day in the flow.</div>`);
+ const order=bCard('butter','How the book works',`<div class="b-mut">The book has three divisions: Calendar (day pages and the month), Tasks (Focus List, DC, PDC, Overdue, Necessary, Quick Wins and Thankless — ten open lines each — plus the Delivery and Payment sheets) and Customer Universe. Every page stands alone: only tick boxes and text boxes, nothing linked, except that Events show the Day log and Notes for tomorrow appear on the next day as From yesterday. Lift the folded corner (or swipe, or press ← →) to turn the page; on the phone each page is one screen, and day pages have a second half below (swipe up at the bottom). The Murph page is the bridge between you and Murph: write for Murph’s attention on the left (your writing is blue); Murph’s notes and the lines carried over from earlier days are on the right (black) — tick or clear them there. Boxes open in a reading view; tap ✎ on a box (or Edit on the page) to write, then ✓ Done.</div>`);
+ const how=bCard('lav','Bookmarks for the rest',`<div class="b-mut">Calendar, Month, the Murph page, each Tasks page, Customer Universe and Settings open from the 🔖 bookmark ribbon (or the B key on a computer). Each of those pages has a “← Back to today” button to return to today’s Day page. The ↻ Refresh button (with the version next to it) syncs from Dropbox and, if a newer app is waiting, updates and reloads in one tap. Open a date from the Calendar, the small month, or Go to date, and you land on that day in the flow.</div>`);
  return{L,R:order+how}}
 // ---------- linear frame ----------
 function bSpreadOf(){const s=bs;
- if(s.sec==='day')return bDay(s.key);if(s.sec==='month')return bMonth(s.key);if(s.sec==='settings')return bkSettings();
+ if(s.sec==='day')return bDay(s.key);if(s.sec==='mp')return bMp(s.key);if(s.sec==='month')return bMonth(s.key);if(s.sec==='settings')return bkSettings();
  if(s.sec==='cu'){s.key=Math.max(0,Math.min(bCuSpreads()-1,+s.key||0));return bCuSpread(s.key)}
- if(s.sec!=='tk'){const m={po:7,del:8,pay:9}[s.sec];s.sec='tk';s.key=m!=null?Math.floor(m/2):0;s.side=m!=null&&m%2?'R':'L'}
+ if(s.sec!=='tk'){const m={del:7,pay:8}[s.sec];s.sec='tk';s.key=m!=null?Math.floor(m/2):0;s.side=m!=null&&m%2?'R':'L'}
  s.key=Math.max(0,Math.min(BKTN-1,+s.key||0));return bTkSpread(s.key)}
-function bLabel(n){if(!n)return'';if(n.sec==='day')return n.key===today()?'Today':bShort(n.key);if(n.sec==='month')return'Calendar';if(n.sec==='tk')return'Tasks';if(n.sec==='cu')return'Customer Universe';return n.sec==='settings'?'Settings':''}
+function bLabel(n){if(!n)return'';if(n.sec==='day')return n.key===today()?'Today':bShort(n.key);if(n.sec==='mp')return'Murph page';if(n.sec==='month')return'Calendar';if(n.sec==='tk')return'Tasks';if(n.sec==='cu')return'Customer Universe';return n.sec==='settings'?'Settings':''}
 function bDayLab(D){const t=today();if(D===t)return'Today';if(D===bAdd(t,-1))return'Yesterday';if(D===bAdd(t,1))return'Tomorrow';return bShort(D)}
 function bFeet(ph){const todayB='<span class="b-pgn b-back" data-btoday="1">← Back to today</span>';
  const pgn=(attr,lab,off)=>`<span class="b-pgn${off?' off':''}" ${attr}>${lab}</span>`;
  const fo=t=>`<span class="fo">${t}</span>`;
- if(bs.sec==='day'){
+ if(bs.sec==='day'||bs.sec==='mp'){
   if(ph)return{L:`<div class="b-ft">${fo(`<button type="button" class="b-vnav" data-bside="1" aria-label="Other side of this day">↑</button>`)}</div>`,
                R:`<div class="b-ft">${fo(`<button type="button" class="b-vnav" data-bside="-1" aria-label="Page 1">↓</button>`)}</div>`};
   return{L:`<div class="b-ft">${fo('')}</div>`,R:`<div class="b-ft">${fo('')}</div>`}}
@@ -322,7 +340,7 @@ function bFeet(ph){const todayB='<span class="b-pgn b-back" data-btoday="1">← 
         R:`<div class="b-ft"><span class="b-pgn off"></span>${fo(lab)}${todayB}</div>`}}
 let bkRib=false;
 function bTabs(ph){const act=bs.sec==='tk'?'tk'+(2*(+bs.key||0)+(ph&&bs.side==='R'?1:0)):bs.sec;
- const R=[['day','Calendar','Cal','#ffb3a6','dv'],['month','Month','Month','#a9d4f5',''],...BKTP.map((P,i)=>['tk'+i,P.n.replace('Preventive Damage Control','PDC').replace('Damage Control','DC'),P.k,P.tc,i===0?'dv':'']),['cu','Customer Universe','Cust','#7fd3c4','dv'],['settings','Settings','⚙','#1e2a5a','']];
+ const R=[['day','Calendar','Cal','#ffb3a6','dv'],['month','Month','Month','#a9d4f5',''],['mp','Murph page','Murph','#c8b6ff','dv'],...BKTP.map((P,i)=>['tk'+i,P.n.replace('Preventive Damage Control','PDC').replace('Damage Control','DC'),P.k,P.tc,i===0?'dv':'']),['cu','Customer Universe','Cust','#7fd3c4','dv'],['settings','Settings','⚙','#1e2a5a','']];
  const ver=typeof APPV!=='undefined'?APPV:'';
  return`<button type="button" class="b-ref" data-bkref="1" title="Refresh: sync from Dropbox, and update the app if a new version is waiting">↻ <span class="b-ref-lab">Refresh</span> <small>${esc(ver)}</small></button>
  <button type="button" class="b-rib${bkRib?' on':''}" data-bkrib="1" aria-label="Bookmarks" title="Bookmarks">🔖</button>
@@ -336,7 +354,7 @@ function renderBook(force){const el=$('#book');if(!el)return;el.hidden=false;
  const ph=!bSpread(),S=bSpreadOf();if(!ph)bs.side='L';
  const jt=$('#bJText'),keepJ=jt&&jt.value;
  const rings=Array.from({length:26},(_,k)=>`<i style="top:${24+k*40}px"></i>`).join(''),holes=Array.from({length:24},(_,k)=>`<i style="top:${26+k*56}px"></i>`).join('');
- const ft=bFeet(ph),goto=bs.sec==='day'?'':`<div class="b-goto-in">${bGotoCtrl()}</div>`;
+ const ft=bFeet(ph),goto=(bs.sec==='day'||bs.sec==='mp')?'':`<div class="b-goto-in">${bGotoCtrl()}</div>`;
  el.className=(ph?(bs.side==='R'?'b-phone b-up':'b-phone'):'b-spread')+(bkRib?' b-bm':'');
  el.innerHTML=`<div class="b-book"><div class="b-pg b-L"><div class="b-in">${S.L}</div>${ft.L}${goto}${bFolds(ph,'L')}</div><div class="b-spine">${rings}</div><div class="b-pg b-R"><div class="b-in">${S.R}</div>${ft.R}${goto}${bFolds(ph,'R')}</div><div class="b-holes">${holes}</div></div>${bTabs(ph)}`;
  if(keepJ&&$('#bJText'))$('#bJText').value=keepJ;
@@ -443,7 +461,7 @@ function bTurnV100(dir,mut,a0){const el=$('#book');const reduce=matchMedia('(pre
  setTimeout(()=>{if(leaf||stat)finish();el.querySelectorAll('.b-ghost,.b-leaf').forEach(x=>{if(!x.closest('.b-pg'))x.remove()});el.querySelectorAll('.b-pg').forEach(p=>p.style.visibility='');bkBusy=false},dur+600)}
 function bkGoCust(){bkRib=false;view='customers';render();scrollTo(0,0)}
 function bNavMut(dir){const ph=!bSpread();
- return()=>{if(bs.sec==='day')bs={sec:'day',key:bAdd(bs.key,dir),side:'L'};else if(bs.sec==='month')bs={sec:'month',key:bAddM(bs.key,dir),side:'L'};
+ return()=>{if(bs.sec==='day')bs={sec:'day',key:bAdd(bs.key,dir),side:'L'};else if(bs.sec==='mp')bs={sec:'mp',key:bAdd(bs.key,dir),side:'L'};else if(bs.sec==='month')bs={sec:'month',key:bAddM(bs.key,dir),side:'L'};
   else if(ph){const pn=2*(+bs.key||0)+(bs.side==='R'?1:0)+dir;bs={sec:bs.sec,key:Math.floor(pn/2),side:pn%2?'R':'L'}}
   else bs={sec:bs.sec,key:(+bs.key||0)+dir,side:'L'}}}
 function bNav(dir){if(!bNavSec()||!bCanNav(dir)){bk.querySelectorAll('.b-pg').forEach(p=>{p.style.transition='transform .25s';p.style.transform='';p.style.zIndex=''});return}
@@ -463,9 +481,10 @@ function bSlide(dir,y0){const el=$('#book');if(bSpread()||!el)return;
  a.finished.catch(()=>{}).then(()=>{bs.side=dir>0?'R':'L';R.style.transition='';R.style.willChange='';renderBook(true);bkBusy=false});
  setTimeout(()=>{if(bkBusy){bs.side=dir>0?'R':'L';renderBook(true);bkBusy=false}},900)}
 function bGo(sec,key,side){bkRib=false;if(sec==='cust')return bkGoCust();bFlushEd();bClearEd();const a=bDivI(bs.sec),b=bDivI(sec);let fwd=true;
- if(a!==b)fwd=b>a;else if(sec===bs.sec)fwd=(sec==='day'||sec==='month')?String(key)>=String(bs.key):(2*(+key||0)+(side==='R'?1:0))>=(2*(+bs.key||0)+(bs.side==='R'?1:0));else fwd=sec==='month';
+ if(a!==b)fwd=b>a;else if(sec===bs.sec)fwd=(sec==='day'||sec==='mp'||sec==='month')?String(key)>=String(bs.key):(2*(+key||0)+(side==='R'?1:0))>=(2*(+bs.key||0)+(bs.side==='R'?1:0));else fwd=sec==='month';
  bTurn(fwd?1:-1,()=>{bs={sec,key,side:side||'L'}})}
 function bRedraw(){renderBook(true)}
+window.addEventListener('hm-murph',()=>{if(typeof view!=='undefined'&&view==='book'&&bs.sec==='mp'&&!bkBusy)renderBook()});
 let bkRefBusy=false;
 async function bkSwUpdate(){if(!('serviceWorker' in navigator))return false;
  const reg=await navigator.serviceWorker.getRegistration();if(!reg)return false;
@@ -513,12 +532,14 @@ bk.addEventListener('click',e=>{const q=s=>e.target.closest(s),D=bKeyOf(e.target
  if(b=q('[data-byt]')){const k=+b.dataset.byt,D=bs.key,n=bYestLines(D).length;bPut(D,x=>{const a=Array.from({length:n},(_,i)=>!!(Array.isArray(x.yt)?(x.yt[i]&&typeof x.yt[i]==='object'?x.yt[i].done:x.yt[i]):0));a[k]=!a[k];x.yt=a});return bRedraw()}
  if(b=q('[data-bside]'))return bSlide(+b.dataset.bside);
  if(b=q('[data-bcold]')){const d=+b.dataset.bcold,k=bs.key+d,N=bColdN();if(k<0||k>=N)return;return bTurn(d,()=>{bs={sec:'cold',key:k,side:'L'}})}
- if(b=q('[data-btab]')){const k=b.dataset.btab;if(k==='day')return bGo('day',today());if(k==='month')return bGo('month',today().slice(0,7));if(k==='cu')return bGo('cu',0);if(k==='settings')return bGo('settings',0);if(k.startsWith('tk')){const pn=+k.slice(2);return bGo('tk',Math.floor(pn/2),bSpread()?'L':(pn%2?'R':'L'))}return}
+ if(b=q('[data-btab]')){const k=b.dataset.btab;if(k==='day')return bGo('day',today());if(k==='month')return bGo('month',today().slice(0,7));if(k==='mp')return bGo('mp',today());if(k==='cu')return bGo('cu',0);if(k==='settings')return bGo('settings',0);if(k.startsWith('tk')){const pn=+k.slice(2);return bGo('tk',Math.floor(pn/2),bSpread()?'L':(pn%2?'R':'L'))}return}
  if(b=q('[data-btk]')){const id=b.dataset.btk,k=+b.dataset.bi;bTkPut(id,k,{done:!bTkBoxes(id)[k].done});return bRedraw()}
  if(b=q('[data-bcu]')){const V=window.HMVault;if(V&&V.open)V.open(b.dataset.bcu);return}
  if(b=q('[data-bcupg]')){const pn=+b.dataset.bcupg;return bGo('cu',Math.floor(pn/2),bSpread()?'L':(pn%2?'R':'L'))}
  if(b=q('[data-bcuact]')){const V=window.HMVault||{},a=b.dataset.bcuact;if(a==='connect'&&V.connect)V.connect();else if(a==='refresh'&&V.refresh){toast('Refreshing the customer list…');Promise.resolve(V.refresh()).then(bRedraw)}else if(a==='home'&&V.home)V.home();else bkGoCust();return}
- if(b=q('[data-btoday]'))return bGo('day',today());
+ if(b=q('[data-bmx]')){const id=b.dataset.bmx,D=bs.key;bPut(D,x=>{x.mx=Object.assign({},x.mx);const c=x.mx[id]||{};x.mx[id]=c.done?{ts:Date.now()}:{done:1,ts:Date.now()}});return bRedraw()}
+ if(b=q('[data-bmxc]')){const id=b.dataset.bmxc,D=bs.key;bPut(D,x=>{x.mx=Object.assign({},x.mx);x.mx[id]={clr:1,ts:Date.now()}});return bRedraw()}
+ if(b=q('[data-btoday]'))return bGo(bs.sec==='mp'?'mp':'day',today());
  if(b=q('[data-bmnow]'))return bGo('month',today().slice(0,7));
  if(b=q('[data-bmm]')){const d=+b.dataset.bmm;return bTurn(d,()=>{bs.key=bAddM(bs.key,d)})}
  if(b=q('[data-bkmm]')){bkMiniM=bAddM(bkMiniM,+b.dataset.bkmm);return bRedraw()}
@@ -547,7 +568,7 @@ function bSetLog(k,ch){const h=H.habits[k];if(!h)return;const D=bs.key,now=Date.
  if(ch.type!==undefined&&cur.type===ch.type&&!('place' in ch))n.type='';
  h.log[D]=n;if(D<=today()){const on=['local','out','wo'].includes(n.type)?1:0;if((h.days[D]?1:0)!==on){h.days[D]=on;h.ts[D]=now}}
  H.updatedAt=now;hsave();bRedraw()}
-bk.addEventListener('change',e=>{const g=e.target.closest('[data-bgoto]');if(g){if(g.value){const v=g.value;g.blur();bGo('day',v)}return}
+bk.addEventListener('change',e=>{const g=e.target.closest('[data-bgoto]');if(g){if(g.value){const v=g.value;g.blur();bGo(bs.sec==='mp'?'mp':'day',v)}return}
  const s=e.target.closest('[data-bdlm]');if(s){bSetLog(+s.dataset.bdlm,{type:s.value});return}
  const idr=e.target.closest('[data-bkid]');if(idr&&typeof idSlots==='function'){const k=+idr.dataset.bkid,sl=idSlots(),row=idr.closest('.b-id');sl[k]={date:row.querySelector('.b-iddate').value,text:row.querySelector('.b-idtext').value.trim()};idSave(sl);return}
  const hb=e.target.closest('[data-bkhab]');if(hb){const h=H.habits[+hb.dataset.bkhab],v=hb.value.trim();if(h&&v&&v!==h.name){h.name=v;H.updatedAt=Date.now();hsave();toast('Habit renamed')}return}

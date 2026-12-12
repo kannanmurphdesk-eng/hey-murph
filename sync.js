@@ -101,10 +101,21 @@ async function inbox1(P){let d;try{d=await download(P)}catch(e){return}if(!d)ret
 // --- mail relay config: /mailrelay.json in the app folder ({"url","token"}); read-only, never deleted
 let mrDone=false;async function mailRelay(){try{if(!window.HMMail||!HMMail.setCfg)return;if(mrDone&&HMMail.cfg())return;const d=await download('/mailrelay.json');mrDone=true;
  if(d&&typeof d.url==='string'&&/^https:\/\//.test(d.url.trim())&&typeof d.token==='string'&&d.token.trim())HMMail.setCfg(d.url.trim(),d.token.trim())}catch(e){console.warn('mailrelay',e)}}
+// --- Murph notes (v100d): read-only. Every file in /murph-notes is an immutable JSON written by Murph; the app only reads and merges them (never writes or deletes there)
+const MK='heymurph.murph.v1';let mnBusy=false;
+async function murphNotes(){if(mnBusy||!key||!S.rt||!navigator.onLine)return;mnBusy=true;
+ try{let c;try{c=JSON.parse(localStorage.getItem(MK))}catch(e){}c=c&&typeof c==='object'?c:{};c.v=1;c.seen=c.seen||[];c.days=c.days||{};c.acks=c.acks||{};
+  let r=await dbx('https://api.dropboxapi.com/2/files/list_folder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:'/murph-notes',limit:500})});
+  if(r.status===409)return;if(!r.ok)return;let j=await r.json(),ents=j.entries||[];
+  while(j.has_more){r=await dbx('https://api.dropboxapi.com/2/files/list_folder/continue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cursor:j.cursor})});if(!r.ok)break;j=await r.json();ents=ents.concat(j.entries||[])}
+  let ch=false;const names=ents.filter(e=>e['.tag']==='file'&&/\.json$/i.test(e.name)&&!c.seen.includes(e.name)).map(e=>e.name).sort();
+  for(const nm of names){try{const d=await download('/murph-notes/'+nm);if(d&&C.mergeMurph(c,d))ch=true;c.seen.push(nm);ch=true}catch(e){console.warn('murph-notes',nm,e)}}
+  if(ch){rawSet.call(localStorage,MK,JSON.stringify(c));window.dispatchEvent(new Event('hm-murph'))}}
+ catch(e){console.warn('murph-notes',e)}finally{mnBusy=false}}
 // --- sync
-async function sync(){if(window.__hmReset)return;if(!key){ui('nocfg');return}if(!S.rt){ui('off');return}if(!navigator.onLine){ui('offline');return}
+async function sync(){if(window.__hmReset)return;if(window.__hmReset)return;if(!key){ui('nocfg');return}if(!S.rt){ui('off');return}if(!navigator.onLine){ui('offline');return}
  if(busy){again=true;return}busy=true;const t0=Date.now();ui('syncing');
- try{stamp();await inbox();await mailRelay();const remote=await download();const merged=C.mergeDoc(localDoc(),remote);
+ try{stamp();await inbox();await mailRelay();murphNotes();const remote=await download();const merged=C.mergeDoc(localDoc(),remote);
   const same=C.sameDoc(remote,merged);
   applyDoc(merged);if(!same)await upload(merged);S.last=Date.now();ssave();if(+(localStorage.getItem(PK)||0)<=t0)pend(0);retryMs=0;ui('synced')}
  catch(e){if(e.auth){S.rt='';S.at='';ssave();ui('off');toast('Dropbox sign-in expired — reconnect')}else if(!navigator.onLine||e instanceof TypeError)ui('offline');else ui('error',e.message);console.warn('sync',e);if(S.rt&&isPend()){retryMs=Math.min(retryMs?retryMs*2:5000,120000);schedule(retryMs)}}
@@ -124,7 +135,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 addEventListener('pagehide',()=>{if(isPend()){stamp();sync()}});addEventListener('focus',()=>schedule(300));
 setInterval(()=>{if(isPend()&&!busy&&navigator.onLine)schedule(0)},60000);
 setInterval(()=>{if(state==='synced')ui()},60000);
-window.HMSync={connect,linked:()=>!!(key&&S.rt),stamp,state:()=>state,sync};
+window.HMMurph=murphNotes;window.HMSync={connect,linked:()=>!!(key&&S.rt),stamp,state:()=>state,sync};
 stamp();ui(!key?'nocfg':S.rt?'idle':'off');
 (async()=>{try{await handleRedirect()}catch(e){ui('error',e.message)}sync();
  if(key&&!S.rt){const w=document.createElement('div');w.id='welcome';w.innerHTML=`<div class="wc-in"><img src="icons/logo.png" alt="" class="wc-logo"><h2>${localStorage.getItem('heymurph.welcomed')?'Connect Dropbox':'Hey Aspirants!'}</h2><p>Welcome to Hey Murph. Your focus list, habits and journal, in one place.</p>

@@ -45,5 +45,15 @@ function mergeDoc(L,R){R=R||{};const items=mergeList(L.items,R.items),journal=me
  return{app:'hey-murph',version:2,updatedAt:Math.max(...ts),items,habits,journal,flow,meta:meta||{lastReviewAt:0,updatedAt:0},businessJournal}}
 function sameDoc(a,b){if(!a||!b)return false;const sig=l=>JSON.stringify((l||[]).map(x=>[x.id,x.updatedAt||0,!!x.deleted]).sort());
  return sig(a.items)===sig(b.items)&&sig(a.journal)===sig(b.journal)&&sig(a.flow)===sig(b.flow)&&JSON.stringify(a.habits||{})===JSON.stringify(b.habits||{})&&((a.meta||{}).updatedAt||0)===((b.meta||{}).updatedAt||0)&&JSON.stringify((a.meta||{}).importantDates||null)===JSON.stringify((b.meta||{}).importantDates||null)&&JSON.stringify((a.meta||{}).book||null)===JSON.stringify((b.meta||{}).book||null)&&sig(a.businessJournal)===sig(b.businessJournal)}
-const api={mergeMeta,mergeBook,mergeHabits,sameDoc,hashOf,stampList,stampObj,mergeList,mergeObj,normBiz,bjHash,mergeDoc,withTombs,split};
+// Murph notes (v100d): immutable files written by Murph into /murph-notes; merged additively, never deleted.
+function textHash(s){s=String(s||'').replace(/\r\n?/g,'\n').trim();let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0}return h.toString(16).padStart(8,'0')}
+function mergeMurph(c,doc){let ch=false;if(!c||!doc||typeof doc!=='object')return ch;c.days=c.days||{};c.acks=c.acks||{};
+ const D=doc.days&&typeof doc.days==='object'?doc.days:{};
+ for(const k of Object.keys(D)){if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||!D[k])continue;const t=c.days[k]=c.days[k]||{notes:[],carried:[]};t.notes=t.notes||[];t.carried=t.carried||[];
+  for(const n of(D[k].notes||[]))if(n&&n.id&&typeof n.t==='string'&&!t.notes.some(x=>x.id===n.id)){t.notes.push({id:String(n.id),ts:+n.ts||0,t:n.t});ch=true}
+  for(const n of(D[k].carried||[]))if(n&&n.id&&typeof n.t==='string'&&!t.carried.some(x=>x.id===n.id)){t.carried.push({id:String(n.id),src:String(n.src||''),sec:String(n.sec||''),t:n.t,kind:String(n.kind||'')});ch=true}}
+ const A=doc.acks&&typeof doc.acks==='object'?doc.acks:{};
+ for(const k of Object.keys(A)){const a=A[k];if(a&&typeof a.h==='string'&&(!c.acks[k]||(+a.ts||0)>(+c.acks[k].ts||0))){c.acks[k]={h:a.h,ts:+a.ts||0};ch=true}}
+ return ch}
+const api={textHash,mergeMurph,mergeMeta,mergeBook,mergeHabits,sameDoc,hashOf,stampList,stampObj,mergeList,mergeObj,normBiz,bjHash,mergeDoc,withTombs,split};
 if(typeof module!=='undefined')module.exports=api;else root.SyncCore=api})(this);

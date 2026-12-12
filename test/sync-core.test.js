@@ -75,3 +75,15 @@ test('v100 task pages (tk-*), sheets (sheet-*) and day jnl merge per key and kee
  assert.equal(m.book.d['tk-focus'].b[0].t,'L focus');assert.equal(m.book.d['tk-focus'].b.length,10);
  assert.equal(m.book.d['tk-dc'].b[0].t,'R dc');assert.equal(m.book.d['sheet-po'].notes,'n');
  assert.equal(m.book.d['2026-12-12'].jnl,'journal');assert.equal(m.book.d['2026-12-12'].tmr,'x')});
+test('v100d: Murph page fields km/mx live inside the per-day entry and merge by updatedAt',()=>{
+ const mk=(d,u)=>({updatedAt:u,items:[],book:{d,updatedAt:u}});
+ const L=mk({'2026-12-12':{km:'hello',mx:{c1:{done:1,ts:5}},updatedAt:50}},50),R=mk({'2026-12-12':{km:'old',updatedAt:10},'2026-12-11':{pend:[{t:'x',done:false}],updatedAt:9}},60);
+ const m=C.mergeMeta(L,R);assert.equal(m.book.d['2026-12-12'].km,'hello');assert.deepEqual(m.book.d['2026-12-12'].mx,{c1:{done:1,ts:5}});assert.ok(m.book.d['2026-12-11'])});
+test('v100d: mergeMurph is additive, de-duplicates ids and keeps the newest ack',()=>{
+ const c={};
+ assert.ok(C.mergeMurph(c,{days:{'2026-12-12':{notes:[{id:'n1',ts:1,t:'hi'}],carried:[{id:'c1',src:'2026-12-08',sec:'Pending',t:'x'}]}},acks:{'2026-12-11':{h:'aa',ts:5}}}));
+ assert.ok(!C.mergeMurph(c,{days:{'2026-12-12':{notes:[{id:'n1',ts:1,t:'changed'}],carried:[{id:'c1',t:'changed'}]}},acks:{'2026-12-11':{h:'bb',ts:4}}}));
+ assert.equal(c.days['2026-12-12'].notes.length,1);assert.equal(c.days['2026-12-12'].notes[0].t,'hi');assert.equal(c.days['2026-12-12'].carried[0].t,'x');assert.equal(c.acks['2026-12-11'].h,'aa');
+ assert.ok(C.mergeMurph(c,{days:{'2026-12-12':{carried:[{id:'c2',t:'y'}]},'bad':{notes:[{id:'z',t:'no'}]}},acks:{'2026-12-11':{h:'cc',ts:9}}}));
+ assert.equal(c.days['2026-12-12'].carried.length,2);assert.ok(!c.days.bad);assert.equal(c.acks['2026-12-11'].h,'cc')});
+test('v100d: textHash ignores trailing whitespace and CRLF',()=>{assert.equal(C.textHash('Hello\r\n'),C.textHash('Hello'));assert.notEqual(C.textHash('a'),C.textHash('b'))});
