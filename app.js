@@ -45,6 +45,7 @@ function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','
 // v93: reversed: Calendar tab shows the month grid only (list view and toggle removed).
 // v94: light theme; calendar grid filled by travel type (Out station blue, Local green, softer Office/WO/Holiday/Leave) with a legend.
 // v95: Dashboard mini month uses the same travel-type fills.
+// v100: One book with three divisions (Calendar, Tasks, Customer Universe). Pages are open tick/text boxes only; old task items stay in storage but are not shown.
 // v99g: PO funnel, Delivery and Payment are their own bookmark sheets (flow items stay out of task views). Tasks and Cold Storage share one bookmark. Notes for tomorrow show clearly on the next day as “From yesterday”.
 // v99f: The Today/Yesterday/Tomorrow label is only on those three Day pages. Jump controls say “Back to today”, not “Today”. Dates use Asia/Calcutta, not UTC. Mini-calendar highlights only the current local date.
 // v99e: Notes for tomorrow carry to the next day's Today's tasks (ticks only on D+1). Day folds replace yesterday/tomorrow chips. Yesterday/Today/Tomorrow labels only for those three dates. Cold Storage is a journal of text entries.
@@ -276,7 +277,7 @@ function nextQuote(){qi=(qi+1)%QUOTES.length;showQuote()}
 $('#quote').addEventListener('click',nextQuote);$('#quote').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();nextQuote()}});
 function greet(){const d=new Date(),h=d.getHours();$('#greet').textContent=(h<5?'Good night':h<12?'Good morning':h<17?'Good afternoon':'Good evening')+', sir';
  $('#dateLine').innerHTML=esc(d.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'}))+'<span class="tagl"> · One mind. One target.</span>'}
-const APPV='v99g';$('#appVer').textContent=APPV;greet();showQuote();
+const APPV='v100';$('#appVer').textContent=APPV;greet();showQuote();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 render();

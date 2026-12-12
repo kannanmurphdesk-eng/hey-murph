@@ -67,3 +67,11 @@ test('v99 meta.book pri (Top 3) is additive and survives per-key merge',()=>{
  assert.equal(m.book.d['2026-12-06'].pend[0].t,'Chase a quote');
  assert.equal(m.book.d['2026-12-07'].pri[0].t,'Other');
  assert.ok(!C.mergeMeta({updatedAt:1},{updatedAt:2}).book)});
+test('v100 task pages (tk-*), sheets (sheet-*) and day jnl merge per key and keep old data',()=>{
+ const box=t=>[{t,done:true},...Array.from({length:9},()=>({t:'',done:false}))];
+ const L={updatedAt:50,book:{d:{'tk-focus':{b:box('L focus'),updatedAt:40},'sheet-po':{rows:[{t:'po row',done:false}],notes:'n',updatedAt:30},'2026-12-12':{jnl:'journal',tmr:'x',updatedAt:45}},updatedAt:45}};
+ const R={updatedAt:60,items:[{id:'a'}],book:{d:{'tk-focus':{b:box('old'),updatedAt:10},'tk-dc':{b:box('R dc'),updatedAt:55}},updatedAt:55}};
+ const m=C.mergeMeta(L,R);
+ assert.equal(m.book.d['tk-focus'].b[0].t,'L focus');assert.equal(m.book.d['tk-focus'].b.length,10);
+ assert.equal(m.book.d['tk-dc'].b[0].t,'R dc');assert.equal(m.book.d['sheet-po'].notes,'n');
+ assert.equal(m.book.d['2026-12-12'].jnl,'journal');assert.equal(m.book.d['2026-12-12'].tmr,'x')});

@@ -340,3 +340,19 @@ textarea.b-add{resize:none;overflow:hidden;min-height:23px;display:block;width:1
 #book.b-phone .b-poflds{grid-template-columns:1fr}
 #book.b-phone .b-tabs{gap:3px}
 #book.b-phone .b-tab{max-height:54px;min-height:22px;font-size:10px}
+
+/* v100: open pages, leaf turns, divisions */
+.b-kw{display:contents}
+.b-leaf{position:fixed;z-index:31;pointer-events:none;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;will-change:transform}
+.b-leaf .b-face{backface-visibility:hidden;-webkit-backface-visibility:hidden;contain:none;box-shadow:0 10px 30px rgba(20,30,70,.18);overflow:hidden;background:#fff;border-radius:inherit}
+.b-paper{background:linear-gradient(90deg,#f4f5f9,#fff 30%)!important;border:1.5px solid #e3e6ee}
+.b-leaf .b-face .b-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(20,25,50,.28),rgba(20,25,50,.06) 45%,rgba(255,255,255,0));opacity:0;pointer-events:none}
+.b-tk .b-fn{min-width:18px;text-align:right;color:#8a7a6a;font:700 13px var(--ui);margin-top:5px}
+.b-tk .t{min-height:23px}
+.b-tk .b-add{flex:1}
+.b-tabs .b-tab.dv{margin-top:6px}
+.b-tabs .b-tab.dv:first-child{margin-top:0}
+.b-cu .t,.b-cuix .t{cursor:pointer}
+.b-cu:hover,.b-cuix:hover{background:rgba(255,255,255,.45)}
+.b-endpg{flex:1;display:flex;align-items:center;justify-content:center;opacity:.5;text-align:center}
+#book.b-phone .b-tabs .b-tab.dv{margin-top:4px}

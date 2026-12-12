@@ -164,6 +164,10 @@ function homeCard(){const h=$('#home');if(!h||!h.dataset.init)return;let c=$('#h
 // ---------- wiring
 const _rv=render;render=function(){const was=!el.hidden;_rv.apply(this,arguments);const on=view==='customers';el.hidden=!on;if(on&&!was){draw(true);refreshIndex(false)}homeCard()};
 addEventListener('online',()=>{offline=false;if(view==='customers')draw()});addEventListener('offline',()=>{offline=true;if(view==='customers')draw()});
-window.HMVault={connect,linked:()=>!!(KEY&&A.rt),configured:()=>!!KEY};
+// v100: the book's Customer Universe division reads the cached list and opens notes here.
+window.HMVault={connect,linked:()=>!!(KEY&&A.rt),configured:()=>!!KEY,
+ list:()=>notes().filter(e=>!e.v).map(e=>({l:e.l,n:e.n,r:par(rel(e.p))||''})).sort((a,b)=>a.r.localeCompare(b.r)||a.n.localeCompare(b.n)),
+ meta:()=>({at:IDX&&IDX.at||0,busy,err}),refresh:()=>refreshIndex(true),
+ open:l=>{view='customers';render();openNote(l)},home:()=>{note=null;mode='browse';view='customers';render();draw(true)}};
 homeCard();handleRedirect().catch(e=>{toast('Vault: '+e.message);console.warn('vault',e)});
 })();
