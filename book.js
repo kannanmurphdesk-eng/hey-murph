@@ -20,7 +20,7 @@ const BKT=[
  {k:'TH',n:'Thankless',c:'lav',tc:'#cdbcf5',tag:'thankless',d:'Needed, unglamorous, no applause.'}];
 const BKSHORT={'damage control':'DC','preventive damage control':'PDC','overdue':'OD','necessary task':'NT','quick wins':'QW','thankless':'TH','delegation':'DEL'};
 // v100: Tasks division pages (two per spread). 10 open lines each, stored in meta.book.d['tk-<id>'].b; sheets in meta.book.d['sheet-<id>'].
-const BKTP=[{id:'focus',n:'Focus List',k:'Focus',c:'salmon',tc:'#ffd0a6',d:'Ten open lines for what matters now.'},
+const BKTP=[{id:'focus',n:'Focus List',k:'Focus',noTick:true,c:'salmon',tc:'#ffd0a6',d:'Ten open lines for what matters now.'},
  {id:'dc',n:'Damage Control',k:'DC',c:'coral',tc:'#ff9d9d',d:BKT[0].d},{id:'pdc',n:'Preventive Damage Control',k:'PDC',c:'peach',tc:'#ffc98f',d:BKT[1].d},
  {id:'od',n:'Overdue',k:'OD',c:'butter',tc:'#ffe36e',d:BKT[2].d},{id:'nt',n:'Necessary',k:'NT',c:'sage',tc:'#b3dfa4',d:BKT[3].d},
  {id:'qw',n:'Quick Wins',k:'QW',c:'mint',tc:'#9fe3cc',d:BKT[4].d},{id:'th',n:'Thankless',k:'TH',c:'lav',tc:'#cdbcf5',d:BKT[5].d},
@@ -253,9 +253,9 @@ function bTkPut(id,k,ch){bPut(bTkKey(id),x=>{const a=bTkBoxes(id).map(e=>({t:e.t
 function bFlushTk(el){if(!el)return;const id=el.dataset.btkt,k=+el.dataset.bi,v=el.value;if((bTkBoxes(id)[k].t||'')!==v)bTkPut(id,k,{t:v})}
 function bTkPage(p){const P=BKTP[p];if(!P)return bEndPage('End of the Tasks division');const pg=`page ${p+1} of ${BKTP.length}`;
  if(P.sheet)return bSheetPage(P,pg);
- const id='tk-'+P.id,ed=bIsEd(id),B=bTkBoxes(P.id),n=B.filter(e=>e.t).length,dn=B.filter(e=>e.t&&e.done).length;
+ const id='tk-'+P.id,ed=bIsEd(id),B=bTkBoxes(P.id),n=B.filter(e=>e.t).length,nt=!!P.noTick,dn=nt?0:B.filter(e=>e.t&&e.done).length; // Focus List is a plain list: no tick boxes (any saved tick state is kept in the data, just not shown)
  const hd=`<div class="b-hd"><div class="b-title">${esc(P.n)}<small>Hey Murph · Tasks · ${pg}</small></div><div class="b-date"><span>Written:</span> <b>${n} / ${BKBOX}</b>${dn?`<br><span>Ticked:</span> <b>${dn}</b>`:''}${bEdAllBtn()}</div></div>`;
- const rows=B.map((e,k)=>`<div class="b-ln b-tk${e.done?' dn':''}"><span class="b-fn">${k+1}</span>${bCb(e.done,`data-btk="${P.id}" data-bi="${k}"`)}${ed?`<textarea class="b-add" data-btkt="${P.id}" data-bi="${k}" maxlength="500" rows="1" enterkeyhint="done" aria-label="${esc(P.k)} line ${k+1}" placeholder="write anything">${esc(e.t)}</textarea>`:`<span class="t">${e.t?bReadTxt(e.t):'&nbsp;'}</span>`}</div>`).join('');
+ const rows=B.map((e,k)=>`<div class="b-ln b-tk${e.done&&!nt?' dn':''}${nt?' nt':''}"><span class="b-fn">${k+1}</span>${nt?'':bCb(e.done,`data-btk="${P.id}" data-bi="${k}"`)}${ed?`<textarea class="b-add" data-btkt="${P.id}" data-bi="${k}" maxlength="500" rows="1" enterkeyhint="done" aria-label="${esc(P.k)} line ${k+1}" placeholder="write anything">${esc(e.t)}</textarea>`:`<span class="t">${e.t?bReadTxt(e.t):'&nbsp;'}</span>`}</div>`).join('');
  return hd+bCard(P.c+' b-roomy',`${esc(P.n)} <em>${BKBOX} open lines</em>`,`<div class="b-desc">${P.d}</div>`+rows,false,id)}
 function bSheetPage(P,pg){const key='sheet-'+P.id,dd=bGet(key);
  const hd=`<div class="b-hd"><div class="b-title">${esc(P.n)}<small>Hey Murph · Tasks · ${pg} · blank sheet</small></div><div class="b-date">${bEdAllBtn()}</div></div>`;
@@ -355,7 +355,75 @@ function bkFace(p,back){const g=p?bkStrip(p.cloneNode(true)):document.createElem
 function bkLeaf(r,origin,front,back){const L=document.createElement('div');L.className='b-leaf';L.setAttribute('aria-hidden','true');
  Object.assign(L.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',transformOrigin:origin});L.appendChild(front);L.appendChild(back);return L}
 function bkShade(face,from,to,dur){const s=face&&face.querySelector('.b-shade');if(s)s.animate([{opacity:from},{opacity:to}],{duration:dur,easing:'ease-in-out',fill:'forwards'})}
-function bTurn(dir,mut,a0){const el=$('#book');const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+// ---------- v100c: magazine page turn ----------
+// The turning page is a leaf cut into thin vertical strips that bend like paper (edge leads, spine side follows),
+// hinged at the spine. Strips are plain CSS 3D transforms updated once per animation frame (no library, no canvas).
+// Per strip: fold/crease shading, a moving gloss, a cast shadow on the page underneath, and the back of the page.
+// The same leaf is driven by a tap/key (timed), by a finger or mouse drag (follows the pointer), and by release (settles forward or back).
+const bkClamp=(x,a,b)=>x<a?a:x>b?b:x;
+const bkReduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const bkIO=u=>u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2,bkOut=u=>1-Math.pow(1-u,3);
+const BKLAG=.36,BKRAD=Math.PI/180;
+let bkSup=0;window.bkMagStat=null;
+function bkTmpl(p){const c=bkStrip(p.cloneNode(true));c.classList.remove('b-hide');c.dataset.st=((p.querySelector('.b-in')||{}).scrollTop||0);return c}
+function bkMag(dir,mut){
+ const el=$('#book');if(!el||el.hidden||bkReduce()||bkBusy)return null;
+ const t0=performance.now(),ph=!bSpread(),s=ph?1:(dir>0?1:-1);bkBusy=true;
+ const saved={sec:bs.sec,key:bs.key,side:bs.side};
+ let fT,bT=null,r,hinge,g=0,stat=null,hide=null,pBack=false;
+ const visSel=()=>bs.side==='R'?'.b-R':'.b-L';
+ if(ph){const vis=el.querySelector(visSel());r=vis.getBoundingClientRect();hinge=r.left;
+  if(dir>0){fT=bkTmpl(vis);mut();renderBook(true)}
+  else{pBack=true;stat=bkGhost(vis,'center');stat.style.transform='';mut();renderBook(true);const np=el.querySelector(visSel());fT=bkTmpl(np);hide=np;np.style.visibility='hidden'}}
+ else{const L0=el.querySelector('.b-L'),R0=el.querySelector('.b-R'),Lr=L0.getBoundingClientRect(),Rr=R0.getBoundingClientRect();
+  const outP=dir>0?R0:L0,stayP=dir>0?L0:R0;r=outP.getBoundingClientRect();g=Math.max(0,Rr.left-Lr.right);hinge=dir>0?Rr.left:Lr.right;
+  fT=bkTmpl(outP);stat=bkGhost(stayP,'center');stat.style.transform='';mut();renderBook(true);
+  const inP=el.querySelector(dir>0?'.b-L':'.b-R');bT=bkTmpl(inP);hide=inP;inP.style.visibility='hidden'}
+ const w=r.width,h=r.height,n=bkClamp(Math.round(w/17),16,32),sw=w/n,W=sw+1;
+ const mk=(T,left)=>{const c=T.cloneNode(true);c.style.cssText=`position:absolute;left:${left}px;top:0;width:${w}px;height:${h}px;margin:0;right:auto;bottom:auto;transform:none;visibility:visible;z-index:auto;box-shadow:none;opacity:1;will-change:auto;contain:none`;c.classList.add('b-mc');return c};
+ const paper=(left)=>{const c=document.createElement('div');c.className='b-mpaper';c.style.cssText=`position:absolute;left:${left}px;top:0;width:${w}px;height:${h}px`;return c};
+ const M=document.createElement('div');M.className='b-mag';M.setAttribute('aria-hidden','true');
+ Object.assign(M.style,{left:(ph?r.left:hinge)+'px',top:r.top+'px',width:'0px',height:h+'px',perspective:'4800px',perspectiveOrigin:(ph?w/2:0)+'px 50%'});
+ const body=document.createElement('div');body.className='b-cast body';const edge=document.createElement('div');edge.className='b-cast edge';
+ M.appendChild(body);M.appendChild(edge);
+ const S_=[];
+ for(let i=0;i<n;i++){const S=document.createElement('div');S.className='b-ms'+(i===n-1?' last':'');
+  S.style.cssText=`left:${s>0?i*sw:-(i+1)*sw-1}px;width:${W}px;height:${h}px;transform-origin:${s>0?'0':'100%'} 50%`;
+  const F=document.createElement('div');F.className='b-sf fr';const B=document.createElement('div');B.className='b-sf bk';
+  F.appendChild(mk(fT,s>0?-i*sw:(i+1)*sw+1-w));
+  const bl=s>0?(i+1)*sw+1-w:-i*sw;B.appendChild(bT?mk(bT,bl):paper(bl));
+  const fd=document.createElement('i'),fg=document.createElement('i'),bd=document.createElement('i'),bg=document.createElement('i');
+  fd.className=bd.className='b-sd';fg.className=bg.className='b-sg';F.appendChild(fd);F.appendChild(fg);B.appendChild(bd);B.appendChild(bg);
+  S.appendChild(F);S.appendChild(B);M.appendChild(S);S_.push({S,fd,fg,bd,bg})}
+ if(stat)el.appendChild(stat);el.appendChild(M);
+ M.querySelectorAll('.b-mc').forEach(c=>{const st=+(c.dataset.st||0);if(st>0){const x=c.querySelector('.b-in');if(x)x.scrollTop=st}});
+ const st={dir,ph,n,build:performance.now()-t0,frames:0,maxGap:0,runMs:0};window.bkMagStat=st;
+ const ctrl={q:0,dead:false,st,pBack,s};
+ function lay(p){let X=0,Z=0,pa=0;
+  for(let i=0;i<n;i++){const f=n>1?i/(n-1):1,u=bkClamp(p*(1+BKLAG)-BKLAG*(1-f),0,1),e=u*u*(3-2*u),ang=180*e,c=Math.cos(ang*BKRAD),sn=Math.sin(ang*BKRAD),o=S_[i];
+   o.S.style.transform=`translate3d(${(X-s*i*sw).toFixed(2)}px,0,${Z.toFixed(2)}px) rotateY(${(-s*ang).toFixed(2)}deg)`;
+   const t1=(1-c)/2,cr=bkClamp(Math.abs(ang-pa)/9,0,1)*.13;pa=ang;
+   if(ang<90){o.fd.style.opacity=(.46*t1+cr).toFixed(3);o.fg.style.opacity=(.34*Math.exp(-Math.pow((ang-48)/19,2))).toFixed(3)}
+   else{o.bd.style.opacity=(.42*(1-t1)+cr).toFixed(3);o.bg.style.opacity=(.34*Math.exp(-Math.pow((132-ang)/19,2))).toFixed(3)}
+   X+=s*sw*c;Z+=sw*sn}
+  const sp=Math.sin(Math.PI*bkClamp(p,0,1));
+  body.style.transform=`scaleX(${(X/100).toFixed(4)})`;body.style.opacity=(.3*Math.pow(sp,.8)).toFixed(3);
+  edge.style.transform=`translateX(${X.toFixed(2)}px)`;edge.style.opacity=(.62*Math.pow(sp,.7)).toFixed(3);
+  M.style.transform=g?`translate3d(${(-s*g*p).toFixed(2)}px,0,0)`:'';}
+ ctrl.set=q=>{ctrl.q=bkClamp(q,0,1);lay(pBack?1-ctrl.q:ctrl.q)};
+ ctrl.run=(to,ms,ease)=>new Promise(res=>{const from=ctrl.q;let ta=0,last=0,done=false;st.runMs=ms;
+  const fin=()=>{if(done)return;done=true;res()};
+  const step=now=>{if(done||ctrl.dead)return fin();if(!ta){ta=last=now}const u=bkClamp((now-ta)/ms,0,1);ctrl.set(from+(to-from)*ease(u));st.frames++;st.maxGap=Math.max(st.maxGap,now-last);last=now;if(u<1)requestAnimationFrame(step);else fin()};
+  requestAnimationFrame(step);setTimeout(fin,ms+1500)});
+ ctrl.finish=commit=>{if(ctrl.dead)return;ctrl.dead=true;if(commit)ctrl.set(1);if(hide)hide.style.visibility='';if(stat)stat.remove();M.remove();
+  el.querySelectorAll('.b-ghost,.b-mag').forEach(x=>{if(!x.closest('.b-pg'))x.remove()});
+  if(!commit){bs={sec:saved.sec,key:saved.key,side:saved.side};renderBook(true)}
+  el.querySelectorAll('.b-pg').forEach(x=>{x.style.visibility=''});bkBusy=false};
+ ctrl.set(0);window.bkMagLast=ctrl;
+ return ctrl}
+function bTurn(dir,mut,q0){const c=bkMag(dir,mut);if(!c){if(!bkBusy){mut();renderBook(true)}return}
+ c.set(q0||0);c.run(1,900,bkIO).then(()=>c.finish(true));setTimeout(()=>{if(!c.dead)c.finish(true)},900+2200)}
+function bTurnV100(dir,mut,a0){const el=$('#book');const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
  if(!el||el.hidden||reduce||bkBusy){mut();renderBook(true);return}
  const ph=!bSpread();bkBusy=true;a0=a0||0;let leaf=null,stat=null,hide=null;
  const visSel=()=>ph?(bs.side==='R'?'.b-R':'.b-L'):null;
@@ -374,11 +442,12 @@ function bTurn(dir,mut,a0){const el=$('#book');const reduce=matchMedia('(prefers
  an.finished.catch(()=>{}).then(finish);
  setTimeout(()=>{if(leaf||stat)finish();el.querySelectorAll('.b-ghost,.b-leaf').forEach(x=>{if(!x.closest('.b-pg'))x.remove()});el.querySelectorAll('.b-pg').forEach(p=>p.style.visibility='');bkBusy=false},dur+600)}
 function bkGoCust(){bkRib=false;view='customers';render();scrollTo(0,0)}
-function bNav(dir,a0){if(!bNavSec()||!bCanNav(dir)){bk.querySelectorAll('.b-pg').forEach(p=>{p.style.transition='transform .25s';p.style.transform='';p.style.zIndex=''});return}
- bFlushEd();bClearEd();const ph=!bSpread();
- bTurn(dir,()=>{if(bs.sec==='day')bs={sec:'day',key:bAdd(bs.key,dir),side:'L'};else if(bs.sec==='month')bs={sec:'month',key:bAddM(bs.key,dir),side:'L'};
+function bNavMut(dir){const ph=!bSpread();
+ return()=>{if(bs.sec==='day')bs={sec:'day',key:bAdd(bs.key,dir),side:'L'};else if(bs.sec==='month')bs={sec:'month',key:bAddM(bs.key,dir),side:'L'};
   else if(ph){const pn=2*(+bs.key||0)+(bs.side==='R'?1:0)+dir;bs={sec:bs.sec,key:Math.floor(pn/2),side:pn%2?'R':'L'}}
-  else bs={sec:bs.sec,key:(+bs.key||0)+dir,side:'L'}},a0)}
+  else bs={sec:bs.sec,key:(+bs.key||0)+dir,side:'L'}}}
+function bNav(dir){if(!bNavSec()||!bCanNav(dir)){bk.querySelectorAll('.b-pg').forEach(p=>{p.style.transition='transform .25s';p.style.transform='';p.style.zIndex=''});return}
+ bFlushEd();bClearEd();bTurn(dir,bNavMut(dir))}
 function bCanScroll(el,dy){let n=el;while(n&&n!==bk){const st=getComputedStyle(n),oy=st.overflowY||st.overflow;
   if((oy==='auto'||oy==='scroll'||n.classList.contains('b-in')||n.classList.contains('b-ruled'))&&n.scrollHeight>n.clientHeight+2){
    if(dy<0&&n.scrollTop+n.clientHeight<n.scrollHeight-1)return true;if(dy>0&&n.scrollTop>1)return true}
@@ -512,43 +581,56 @@ bk.addEventListener('focusout',e=>{const tk=e.target.closest('[data-btkt]');if(t
 // swipe: horizontal (days, follow the finger + page-flip); vertical on phone (right page slides up from below). Card scrolling is not hijacked.
 let bTX=null;
 function bResetTx(p){if(!p)return;p.style.transition='';p.style.transform='';p.style.zIndex='';p.style.willChange=''}
-bk.addEventListener('touchstart',e=>{if(e.target.closest('[data-bfold]')){bTX=null;return}if(e.touches.length!==1||bkBusy){bTX=null;return}const t=e.touches[0];bTX={x:t.clientX,y:t.clientY,ts:performance.now(),f:/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||!!e.target.closest('.b-tabs,.b-goto,.b-ref'),axis:0,p:null,target:e.target}},{passive:true});
-bk.addEventListener('touchmove',e=>{if(!bTX||bTX.f)return;const t=e.touches[0],dx=t.clientX-bTX.x,dy=t.clientY-bTX.y;
+bk.addEventListener('touchstart',e=>{if(e.target.closest('[data-bfold]')){bTX=null;return}if(e.touches.length!==1||bkBusy){bTX=null;return}const t=e.touches[0];bTX={x:t.clientX,y:t.clientY,ts:performance.now(),f:/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||!!e.target.closest('.b-tabs,.b-goto,.b-ref'),axis:0,p:null,target:e.target,tg:e.target};e.target.addEventListener('touchmove',bTM,{passive:false});e.target.addEventListener('touchend',bTE);e.target.addEventListener('touchcancel',bTC)},{passive:true});
+function bTM(e){if(e.currentTarget!==bk&&bk.contains(e.target))return;if(!bTX||bTX.f)return;const t=e.touches[0],dx=t.clientX-bTX.x,dy=t.clientY-bTX.y;
  if(!bTX.axis){if(Math.abs(dx)<10&&Math.abs(dy)<10)return;
   if(Math.abs(dy)>Math.abs(dx)){if(bSpread()||bs.sec==='tk'||bs.sec==='cu'||bCanScroll(bTX.target,dy)||(dy<0&&bs.side==='R')||(dy>0&&bs.side==='L')){bTX.f=true;return}
    bTX.axis='v';bTX.p=bk.querySelector('.b-R');if(bTX.p){bTX.p.style.willChange='transform';bTX.p.style.transition='none';if(e.cancelable)e.preventDefault()}}
-  else{if(!bNavSec()){bTX.f=true;return}bTX.axis='h';bTX.dir=dx<0?1:-1;bTX.p=bSpread()?bk.querySelector(dx<0?'.b-R':'.b-L'):bk.querySelector(bs.side==='R'?'.b-R':'.b-L');
-   if(bTX.p){bTX.p.style.willChange='transform';bTX.p.style.transition='none';bTX.p.style.transformOrigin=bTX.dir>0?'left center':'right center';bTX.p.style.zIndex=6}}}
+  else{if(!bNavSec()){bTX.f=true;return}const dir=dx<0?1:-1;if(!bCanNav(dir)||bkBusy){bTX.f=true;return}bTX.axis='h';bTX.dir=dir;bTX.D=bkDragBegin(dir,bTX.x,bTX.y,'touch')}}
  if(bTX.axis==='v'){if(e.cancelable)e.preventDefault();const R=bTX.p,h=R.offsetHeight||innerHeight;let y=bs.side==='R'?Math.min(h,Math.max(0,dy)):Math.min(h,Math.max(0,h+dy));bTX.y=y;R.style.transform=`translate3d(0,${y}px,0)`;bTX.dy=dy;return}
- if(!bTX.p)return;const w=bTX.p.offsetWidth||400;bTX.dx=dx;
- if(bTX.dir>0){const a=Math.max(-170,Math.min(0,dx/w*180));bTX.a=a;bTX.p.style.transform=`perspective(2200px) rotateY(${a}deg)`}
- else{const a=Math.min(40,Math.max(0,dx/w*60));bTX.a=a;bTX.p.style.transform=`perspective(2200px) rotateY(${a}deg)`}},{passive:false});
-bk.addEventListener('touchend',e=>{if(!bTX)return;const T=bTX;bTX=null;if(T.f||!T.axis)return;
+ if(bTX.D)bkDragMove(bTX.D,t.clientX,t.clientY)}
+bk.addEventListener('touchmove',bTM,{passive:false});
+function bTE(e){if(e.currentTarget!==bk&&bk.contains(e.target))return;if(!bTX)return;const T=bTX;bTX=null;bTUn(T);if(T.f||!T.axis)return;
  if(T.axis==='v'){const h=(T.p&&T.p.offsetHeight)||innerHeight,dt=performance.now()-T.ts,dy=T.dy||0,fast=Math.abs(dy)/dt>.5;
   const goingUp=bs.side==='L',go=goingUp?((T.y!=null&&T.y<h*.78)||(fast&&dy<-30)):((T.y!=null&&T.y>h*.22)||(fast&&dy>30));
   if(go)bSlide(goingUp?1:-1,T.y);else if(T.p){T.p.style.transition='transform .28s cubic-bezier(.2,.8,.2,1)';T.p.style.transform=goingUp?`translate3d(0,${h}px,0)`:'translate3d(0,0,0)';setTimeout(()=>bResetTx(T.p),300)}
   return}
- if(!T.p||!T.dir)return;const dt=performance.now()-T.ts,dx=T.dx||0,w=T.p.offsetWidth||400,fast=Math.abs(dx)/dt>.5;
- const go=(Math.abs(dx)>w*.22||(fast&&Math.abs(dx)>30))&&Math.sign(-dx)===T.dir;
- if(go){if(T.dir>0){const a=T.a||0;bNav(1,a)}else{T.p.style.transform='';T.p.style.zIndex='';bNav(-1)}}
- else{T.p.style.transition='transform .28s cubic-bezier(.2,.8,.2,1)';T.p.style.transform='perspective(2200px) rotateY(0deg)';setTimeout(()=>bResetTx(T.p),300)}},{passive:true});
-bk.addEventListener('touchcancel',()=>{if(bTX&&bTX.p)bResetTx(bTX.p);bTX=null},{passive:true});
-let bFD=null;
+ if(T.D){bkSup=performance.now()+450;bkDragEnd(T.D)}}
+bk.addEventListener('touchend',bTE,{passive:true});
+function bTC(e){if(e&&e.currentTarget!==bk&&bk.contains(e.target))return;const T=bTX;if(T){bTUn(T);if(T.p)bResetTx(T.p);if(T.D)bkDragEnd(T.D,true)}bTX=null}
+bk.addEventListener('touchcancel',bTC,{passive:true});
+// touch events stay on the element where the touch began; the leaf re-renders the page, so also listen on that (possibly detached) element
+function bTUn(T){const g=T&&T.tg;if(g){g.removeEventListener('touchmove',bTM);g.removeEventListener('touchend',bTE);g.removeEventListener('touchcancel',bTC)}}
+// ---- magazine drag: the leaf follows the finger/mouse; release settles it forward or back ----
 const bFoldPage=dir=>bSpread()?bk.querySelector(dir>0?'.b-R':'.b-L'):bk.querySelector(bs.side==='R'?'.b-R':'.b-L');
+function bkDragBegin(dir,x0,y0,src){const D={dir,x0,y0,src,ph:!bSpread(),ts:performance.now(),started:false,ctrl:null,hinge:0,w:400,pts:[[x0,performance.now()]],lx:x0};
+ const pg=bFoldPage(dir);if(pg){const r=pg.getBoundingClientRect();D.w=r.width||400;
+  if(!D.ph){const Lr=bk.querySelector('.b-L').getBoundingClientRect(),Rr=bk.querySelector('.b-R').getBoundingClientRect();D.hinge=dir>0?Rr.left:Lr.right}}
+ if(src==='touch'){D.started=true;if(!bkReduce()){bFlushEd();bClearEd();D.ctrl=bkMag(dir,bNavMut(dir))}}
+ return D}
+function bkQ(D,x){if(D.ph){const d=D.dir>0?D.x0-x:x-D.x0;return bkClamp(d/(D.w*.8),0,1)}
+ const sg=D.dir>0?1:-1,c0=bkClamp(sg*(D.x0-D.hinge)/D.w,-1,1),c=bkClamp(c0+sg*(x-D.x0)/D.w,-1,1),t0=Math.acos(c0),t=Math.acos(c);
+ return bkClamp((t-t0)/(Math.PI-t0||1),0,1)}
+function bkDragMove(D,x,y){const now=performance.now();D.lx=x;D.pts.push([x,now]);if(D.pts.length>8)D.pts.shift();
+ if(!D.started){if(Math.abs(x-D.x0)<5)return;D.started=true;if(!bkReduce()){bFlushEd();bClearEd();D.ctrl=bkMag(D.dir,bNavMut(D.dir))}}
+ if(D.ctrl)D.ctrl.set(bkQ(D,x))}
+function bkDragEnd(D,cancel){
+ if(!D.started){if(D.src==='fold'&&!cancel)bNav(D.dir);return}
+ const c=D.ctrl,dx=D.lx-D.x0,now=performance.now();
+ if(!c){const go=!cancel&&Math.abs(dx)>D.w*.2&&Math.sign(-dx)===D.dir;if(go&&bCanNav(D.dir)){bFlushEd();bClearEd();bTurn(D.dir,bNavMut(D.dir))}return}
+ let v=0;const rc=D.pts.filter(p=>now-p[1]<110);if(rc.length>=2){const a=rc[0],b=rc[rc.length-1];if(b[1]>a[1])v=(b[0]-a[0])/(b[1]-a[1])}v*=(D.dir>0?-1:1);
+ const q=c.q,go=!cancel&&!(v<-.4)&&(q>.25||(v>.45&&q>.02));
+ c.run(go?1:0,go?300+560*(1-q):230+300*q,bkOut).then(()=>c.finish(go));
+ setTimeout(()=>{if(!c.dead)c.finish(go)},go?2600:2000)}
+let bFD=null;
+const bFMove=e=>{if(!bFD||e.pointerId!==bFD.id)return;if(e.cancelable)e.preventDefault();bkDragMove(bFD,e.clientX,e.clientY)};
+const bFUp=e=>{if(!bFD||e.pointerId!==bFD.id)return;const D=bFD;bFD=null;removeEventListener('pointermove',bFMove);removeEventListener('pointerup',bFUp);removeEventListener('pointercancel',bFCan);bkSup=performance.now()+450;bkDragEnd(D)};
+const bFCan=e=>{if(!bFD||e.pointerId!==bFD.id)return;const D=bFD;bFD=null;removeEventListener('pointermove',bFMove);removeEventListener('pointerup',bFUp);removeEventListener('pointercancel',bFCan);bkDragEnd(D,true)};
 bk.addEventListener('pointerdown',e=>{const f=e.target.closest('[data-bfold]');if(!f||!bNavSec()||bkBusy)return;if(e.pointerType==='mouse'&&e.button!==0)return;
- const dir=+f.dataset.bfold,p=bFoldPage(dir);if(!p)return;if(e.cancelable)e.preventDefault();try{f.setPointerCapture(e.pointerId)}catch(x){}
- p.style.willChange='transform';p.style.transition='none';p.style.transformOrigin=dir>0?'left center':'right center';p.style.zIndex=6;
- bFD={dir,p,x:e.clientX,y:e.clientY,ts:performance.now(),dx:0,a:0,id:e.pointerId}});
-bk.addEventListener('pointermove',e=>{if(!bFD||e.pointerId!==bFD.id)return;if(e.cancelable)e.preventDefault();
- const dx=e.clientX-bFD.x,w=bFD.p.offsetWidth||400;bFD.dx=dx;
- if(bFD.dir>0){const a=Math.max(-170,Math.min(0,dx/w*180));bFD.a=a;bFD.p.style.transform=`perspective(2200px) rotateY(${a}deg)`}
- else{const a=Math.min(40,Math.max(0,dx/w*60));bFD.a=a;bFD.p.style.transform=`perspective(2200px) rotateY(${a}deg)`}});
-bk.addEventListener('pointerup',e=>{if(!bFD||e.pointerId!==bFD.id)return;const T=bFD;bFD=null;
- const dt=performance.now()-T.ts,dx=T.dx||0,w=T.p.offsetWidth||400,fast=Math.abs(dx)/dt>.5,dragged=Math.abs(dx)>12;
- const go=!dragged||((Math.abs(dx)>w*.18||(fast&&Math.abs(dx)>24))&&Math.sign(-dx)===T.dir);
- if(go){if(T.dir>0)bNav(1,T.a||0);else{T.p.style.transform='';T.p.style.zIndex='';bNav(-1)}}
- else{T.p.style.transition='transform .28s cubic-bezier(.2,.8,.2,1)';T.p.style.transform='perspective(2200px) rotateY(0deg)';setTimeout(()=>bResetTx(T.p),300)}});
-bk.addEventListener('pointercancel',e=>{if(!bFD||e.pointerId!==bFD.id)return;const T=bFD;bFD=null;if(T.p)bResetTx(T.p)});
+ const dir=+f.dataset.bfold;if(!bCanNav(dir))return;if(e.cancelable)e.preventDefault();
+ const D=bkDragBegin(dir,e.clientX,e.clientY,'fold');D.id=e.pointerId;bFD=D;
+ addEventListener('pointermove',bFMove,{passive:false});addEventListener('pointerup',bFUp);addEventListener('pointercancel',bFCan)});
+bk.addEventListener('click',e=>{if(performance.now()<bkSup){e.stopPropagation();e.preventDefault()}},true);
 document.addEventListener('keydown',e=>{if(view!=='book'||document.querySelector('dialog[open]')||document.documentElement.classList.contains('locked'))return;const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;
  if(e.key==='ArrowRight'){e.preventDefault();if(bNavSec())bNav(1)}else if(e.key==='ArrowLeft'){e.preventDefault();if(bNavSec())bNav(-1)}
  else if(e.key==='ArrowUp'||e.key==='ArrowDown'){const wantUp=e.key==='ArrowUp',d=wantUp?-80:80;

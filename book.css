@@ -370,3 +370,21 @@ textarea.b-add{resize:none;overflow:hidden;min-height:23px;display:block;width:1
 .b-hd.b-penshow .b-ed-all,.b-hd .b-ed-all.on{opacity:1;pointer-events:auto}
 @media (hover:hover){.b-book:has(.b-mini:hover) .b-hd .b-ed-all,.b-book:has(.b-cal:hover) .b-hd .b-ed-all{opacity:1;pointer-events:auto}}
 .b-mini .b-mh{color:#1f6aa8}
+
+/* v100c: magazine page turn (bending leaf of CSS-3D strips) */
+.b-mag{position:fixed;z-index:31;pointer-events:none;transform-style:preserve-3d;-webkit-transform-style:preserve-3d}
+.b-ms{position:absolute;top:0;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;will-change:transform}
+.b-sf{position:absolute;left:0;top:0;right:0;bottom:0;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:#fff}
+.b-sf.bk{transform:rotateY(180deg)}
+.b-sf .b-mc{pointer-events:none}
+.b-sd,.b-sg{position:absolute;left:0;top:0;right:0;bottom:0;opacity:0;pointer-events:none;display:block}
+.b-sd{background:#0a0f2c}
+.b-sg{background:linear-gradient(100deg,rgba(255,255,255,0),#fff 55%,rgba(255,255,255,0))}
+.b-ms.last .b-sf.fr{box-shadow:inset -1.5px 0 0 rgba(30,40,80,.16)}
+.b-mpaper{background:linear-gradient(90deg,#eceef5,#fbfbfd 22%,#fff 100%);border:1.5px solid #e3e6ee;box-sizing:border-box}
+.b-cast{position:absolute;top:5px;bottom:5px;left:0;width:100px;opacity:0;pointer-events:none;transform-origin:0 0}
+.b-cast.body{background:linear-gradient(90deg,rgba(12,18,48,0),rgba(12,18,48,.55))}
+.b-cast.edge{left:-40px;width:80px;background:linear-gradient(90deg,rgba(12,18,48,0),rgba(12,18,48,.5) 50%,rgba(12,18,48,0))}
+.b-fold{touch-action:none}
+@media (prefers-reduced-motion:reduce){.b-mag{display:none}}
+.b-tk.nt .b-fn{margin-right:2px}
