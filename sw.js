@@ -1,4 +1,4 @@
-const C='hey-murph-v100e';
+const C='hey-murph-v100f';
 const A=['./','index.html','app.js','board.js','journal.js','flow.js','po.js','dutylog.js','calendar.js','review.js','insight.js','home.js','config.js','sync-core.js','biz.js','sync.js','mailbackup.js','vault.js','lock.js','book.js','style.css','book.css','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/maskable-512.png','icons/logo.png','icons/apple-touch-icon.png','icons/favicon.png','favicon.ico','fonts/Kalam-300-latin.woff2','fonts/Kalam-400-latin.woff2','fonts/Kalam-700-latin.woff2','fonts/Kalam-400-devanagari.woff2','fonts/Kalam-700-devanagari.woff2','fonts/PermanentMarker-400-latin.woff2','fonts/Lora-latin.woff2','fonts/Lora-italic-latin.woff2','fonts/ArchivoBlack-latin.woff2'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(A)));self.skipWaiting();});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))));self.clients.claim();});

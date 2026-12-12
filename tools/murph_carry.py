@@ -10,6 +10,9 @@ What it does
   NEW immutable file  murph-notes/<timestamp>-carry.json  next to heymurph-data.json.  Nothing existing is
   ever edited, overwritten or deleted.  The app reads every file in /murph-notes and merges them.
 
+v100f additions: --visits-file adds "Visits (from intranet)" lines to ANY day page; --done-file ticks specific
+  day-page lines in the app (and they are never carried).  Both are written into the same new immutable file.
+
 Modes
   default   dry run: prints exactly what would be added, writes nothing.
   --apply   writes the new file into --out-dir (local) and prints its name; upload it as a NEW file.
@@ -24,6 +27,7 @@ IST = ZoneInfo('Asia/Calcutta')
 DAY_SECS = [('tdy', "Today's tasks"), ('pri', 'Top 3 priorities'), ('calls', 'Calls and emails'), ('pend', 'Pending')]
 TK_PAGES = [('tk-dc', 'Damage Control'), ('tk-pdc', 'Preventive Damage Control'), ('tk-od', 'Overdue'),
             ('tk-nt', 'Necessary'), ('tk-qw', 'Quick Wins'), ('tk-th', 'Thankless')]
+DONE_SECS = {'tdy': "Today's tasks", 'pri': 'Top 3 priorities', 'calls': 'Calls and emails', 'pend': 'Pending', 'ev': 'Events'}
 DATE_OK = lambda s: len(s) == 10 and s[4] == '-' and s[7] == '-' and s[:4].isdigit()
 
 
@@ -54,7 +58,7 @@ def lst(v):
 
 
 def load_notes_dir(path):
-    st = {'days': {}, 'acks': {}, 'files': []}
+    st = {'days': {}, 'acks': {}, 'files': [], 'done': []}
     if not path or not os.path.isdir(path):
         return st
     for fn in sorted(os.listdir(path)):
@@ -72,13 +76,21 @@ def load_notes_dir(path):
 
 def merge_notes(st, doc):
     for k, v in (doc.get('days') or {}).items():
-        t = st['days'].setdefault(k, {'notes': [], 'carried': []})
+        t = st['days'].setdefault(k, {'notes': [], 'carried': [], 'visits': []})
+        t.setdefault('visits', [])
+        for n in v.get('visits') or []:
+            if n.get('id') and not any(x['id'] == n['id'] for x in t['visits']):
+                t['visits'].append(n)
         for n in v.get('notes') or []:
             if n.get('id') and not any(x['id'] == n['id'] for x in t['notes']):
                 t['notes'].append(n)
         for n in v.get('carried') or []:
             if n.get('id') and not any(x['id'] == n['id'] for x in t['carried']):
                 t['carried'].append(n)
+    for m in doc.get('done') or []:
+        if m.get('date') and m.get('sec') in DONE_SECS and not any(
+                x['date'] == m['date'] and x['sec'] == m['sec'] and norm(x['t']) == norm(m['t']) for x in st.setdefault('done', [])):
+            st['done'].append(m)
     for k, a in (doc.get('acks') or {}).items():
         if a and (k not in st['acks'] or a.get('ts', 0) > st['acks'][k].get('ts', 0)):
             st['acks'][k] = a
@@ -147,13 +159,20 @@ def plan(data, notes, today, days=30):
             a = notes['acks'].get(D)
             if not a or a.get('h') != h:
                 km.append({'date': D, 'hash': h, 'text': txt.strip()})
+    # done marks written by Murph (v100f): the line is treated as done and never carried
+    marks = {(m['date'], tkey(m['t'])) for m in notes.get('done', [])}
+    for m in notes.get('done', []):
+        k = tkey(m['t'])
+        if m['date'] > donetx.get(k, ''):
+            donetx[k] = m['date']
     # 4. decide
     existing = {c['id'] for c in notes['days'].get(today, {}).get('carried', [])}
     add, skipped, seen = [], [], {}
     for it in sorted(openi, key=lambda x: (x['src'], x['sec'])):
         k = it['id']
         why = None
-        if k in closed: why = 'ticked/cleared on the Murph page'
+        if (it['src'], k) in marks: why = 'marked done by Murph (notes file)'
+        elif k in closed: why = 'ticked/cleared on the Murph page'
         elif k in existing: why = 'already carried into today'
         elif k in today_open: why = "already open on today's own page"
         elif k in donetx and donetx[k] >= ('' if it.get('tk') else it['src']): why = 'same text is ticked done elsewhere (' + donetx[k] + ')'
@@ -177,7 +196,8 @@ def plan(data, notes, today, days=30):
     return add, skipped, km
 
 
-def build_file(today, add, notes_txt, acks, now):
+def build_file(today, add, notes_txt, acks, now, visits=None, done=None):
+    """visits: {date: [text,...]} ; done: [{date,sec,t}] (both already filtered against existing files)"""
     doc = {'v': 1, 'run': now.isoformat(timespec='seconds'), 'by': 'murph', 'days': {}, 'acks': {}}
     if add or notes_txt:
         day = doc['days'].setdefault(today, {'notes': [], 'carried': []})
@@ -185,9 +205,31 @@ def build_file(today, add, notes_txt, acks, now):
         for t in notes_txt:
             day['notes'].append({'id': 'n' + hashlib.sha1((t + now.isoformat()).encode()).hexdigest()[:8],
                                  'ts': int(now.timestamp() * 1000), 't': t})
+    for D, lines in sorted((visits or {}).items()):
+        day = doc['days'].setdefault(D, {})
+        day['visits'] = [{'id': 'v' + hashlib.sha1((D + '|' + t).encode('utf-8')).hexdigest()[:10], 't': t} for t in lines]
+    if done:
+        doc['done'] = [dict(m, ts=int(now.timestamp() * 1000)) for m in done]
     for D, h in acks.items():
         doc['acks'][D] = {'h': h, 'ts': int(now.timestamp() * 1000)}
     return doc
+
+
+def new_visits(notes, visits):
+    out = {}
+    for D, lines in (visits or {}).items():
+        have = {x['id'] for x in notes['days'].get(D, {}).get('visits', [])}
+        fresh = [t for t in ([lines] if isinstance(lines, str) else lines)
+                 if 'v' + hashlib.sha1((D + '|' + t).encode('utf-8')).hexdigest()[:10] not in have]
+        if fresh:
+            out[D] = fresh
+    return out
+
+
+def new_done(notes, done):
+    have = notes.get('done', [])
+    return [m for m in done if m['sec'] in DONE_SECS and DATE_OK(m['date']) and not any(
+        x['date'] == m['date'] and x['sec'] == m['sec'] and norm(x['t']) == norm(m['t']) for x in have)]
 
 
 # ---------- optional direct Dropbox API mode ----------
@@ -238,6 +280,8 @@ def main():
     ap.add_argument('--days', type=int, default=30, help='look back this many days for day lines (task pages are always read)')
     ap.add_argument('--note', action='append', default=[], help='also add a free Murph note to today (repeatable)')
     ap.add_argument('--ack', action='append', default=[], help='acknowledge Kannan→Murph note of this date (YYYY-MM-DD, repeatable)')
+    ap.add_argument('--visits-file', help='JSON {"YYYY-MM-DD": "text" or ["text",...]}: add Visits (from intranet) lines to those day pages')
+    ap.add_argument('--done-file', help='JSON [{"date":"YYYY-MM-DD","sec":"tdy|pri|calls|pend|ev","t":"line text"}]: tick those day-page lines in the app')
     ap.add_argument('--apply', action='store_true', help='write the new notes file (otherwise dry run)')
     ap.add_argument('--dropbox', action='store_true', help='read/write through the Dropbox API (HM_DROPBOX_TOKEN; --root for full-access tokens)')
     ap.add_argument('--root', default=os.environ.get('HM_DROPBOX_ROOT', ''), help='e.g. /Apps/HeyMurphSync when the token is full-Dropbox')
@@ -279,8 +323,13 @@ def main():
         for n in km: print(f"  * {n['date']}: {n['text'][:300]}")
     for D in acks: print(f'  ack {D} (hash {acks[D]})')
     for t in a.note: print('  note:', t)
-    doc = build_file(today, add, a.note, acks, now)
-    if not (add or a.note or acks):
+    visits = new_visits(notes, json.load(open(a.visits_file, encoding='utf-8'))) if a.visits_file else {}
+    done = new_done(notes, json.load(open(a.done_file, encoding='utf-8'))) if a.done_file else []
+    for D, ls in sorted(visits.items()):
+        for t in ls: print(f'  visit {D}: {t}')
+    for m in done: print(f"  done  {m['date']} [{m['sec']}] {m['t']}")
+    doc = build_file(today, add, a.note, acks, now, visits, done)
+    if not (add or a.note or acks or visits or done):
         print('Nothing to write.'); return
     name = now.strftime('%Y%m%d-%H%M%S') + '-carry.json'
     text = json.dumps(doc, ensure_ascii=False, indent=1) + '\n'

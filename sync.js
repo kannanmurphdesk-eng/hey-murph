@@ -115,9 +115,9 @@ async function murphNotes(){if(mnBusy||!key||!S.rt||!navigator.onLine)return;mnB
 // --- sync
 async function sync(){if(window.__hmReset)return;if(window.__hmReset)return;if(!key){ui('nocfg');return}if(!S.rt){ui('off');return}if(!navigator.onLine){ui('offline');return}
  if(busy){again=true;return}busy=true;const t0=Date.now();ui('syncing');
- try{stamp();await inbox();await mailRelay();murphNotes();const remote=await download();const merged=C.mergeDoc(localDoc(),remote);
+ try{stamp();await inbox();await mailRelay();await murphNotes();const remote=await download();const merged=C.mergeDoc(localDoc(),remote);
   const same=C.sameDoc(remote,merged);
-  applyDoc(merged);if(!same)await upload(merged);S.last=Date.now();ssave();if(+(localStorage.getItem(PK)||0)<=t0)pend(0);retryMs=0;ui('synced')}
+  applyDoc(merged);if(!same)await upload(merged);S.last=Date.now();ssave();if(+(localStorage.getItem(PK)||0)<=t0)pend(0);retryMs=0;ui('synced');setTimeout(()=>window.dispatchEvent(new Event('hm-synced')),50)}
  catch(e){if(e.auth){S.rt='';S.at='';ssave();ui('off');toast('Dropbox sign-in expired — reconnect')}else if(!navigator.onLine||e instanceof TypeError)ui('offline');else ui('error',e.message);console.warn('sync',e);if(S.rt&&isPend()){retryMs=Math.min(retryMs?retryMs*2:5000,120000);schedule(retryMs)}}
  finally{busy=false;if(again){again=false;schedule(500)}}}
 function schedule(ms){clearTimeout(timer);timer=setTimeout(sync,ms)}

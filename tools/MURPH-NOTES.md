@@ -43,3 +43,14 @@ Kannan: only yesterday and earlier pending. Carried items come only from DAY pag
 (Today's tasks, Top 3, Calls and emails, Notes for tomorrow, Pending). Task-page lines (DC, PDC, Overdue, Necessary, QW,
 Thankless) and anything dated today or later are never carried. The app hides such entries already present in older notes
 files on display; those files are left untouched.
+
+## v100f additions (12 Dec 2026) — still format v1, still new immutable files only
+```json
+{"v":1,"run":"...","by":"murph",
+ "days":{"2026-11-02":{"visits":[{"id":"v<sha1 of date|text>","t":"HL Mando Automotive, Phoenix Medical Devices (Sriperumbudur)"}]}},
+ "done":[{"date":"2026-12-11","sec":"pend","t":"Raichur claim"}]}
+```
+* **`days[date].visits`** — lines for ANY day. The app shows them in Murph's black ink as a small "Visits (from intranet)" block on that Day page, as black customer lines on the Calendar month cell (a dot marks every day with visits; a line identical to his own Day log entry is not repeated) and in a scrollable "Visits (from intranet)" list on the month page. Nothing about visits appears on the Murph page. Ids are `v` + sha1(date|text)[:10], so re-running adds nothing.
+* **`done`** — marks one day-page line done: `date`, `sec` (`tdy` Today's tasks, `pri` Top 3, `calls`, `pend`, `ev`) and the line text (case/space-insensitive). After the app's next sync it ticks that line in its own data (once; a marker `d[date].mx["d…"]` lets Kannan untick later), and the script and the Murph page treat the line as done, so it is never carried. Murph never edits `heymurph-data.json`.
+* Script: `murph_carry.py --visits-file visits.json --done-file done.json --apply --out-dir out/` (visits.json = `{"YYYY-MM-DD":"text" or ["text",...]}`, done.json = `[{"date","sec","t"}]`); both go into the same single new file, and lines already present in existing notes files are skipped.
+* Kannan's own Day log entry (Customer field) is not touched; the intranet list is shown beside it.

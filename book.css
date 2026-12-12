@@ -399,3 +399,10 @@ textarea.b-add{resize:none;overflow:hidden;min-height:23px;display:block;width:1
 .b-mst{font:600 11px var(--ui);color:#6b7280;margin:0 0 4px}.b-mst.ok{color:#1c7a34}
 .b-mxc{flex:none;border:0;background:none;color:#6b7280;font:700 16px var(--ui);cursor:pointer;padding:0 4px;opacity:.65}.b-mxc:hover{opacity:1}
 .b-mnote{padding:6px 4px 0;font-size:12.5px}
+
+/* v100f: visits written by Murph from the Aimil intranet out-duty list (calendar + day pages) */
+.b-cd i.mv{color:#111;font-weight:700}
+.b-cd .mvd{position:absolute;left:3px;bottom:3px;width:6px;height:6px;border-radius:50%;background:#111}
+#book.b-phone .b-cd .mvd{width:5px;height:5px}
+.b-vlist{flex:none}.b-vlist .b-vscroll{max-height:132px;overflow-y:auto;overscroll-behavior:contain}.b-vlist .b-ev{padding:1px 0}.b-vlist .b-ev .t{font-size:13.5px;line-height:1.2}
+#book.b-phone .b-vlist .b-vscroll{max-height:200px}

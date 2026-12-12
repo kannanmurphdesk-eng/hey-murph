@@ -87,3 +87,10 @@ test('v100d: mergeMurph is additive, de-duplicates ids and keeps the newest ack'
  assert.ok(C.mergeMurph(c,{days:{'2026-12-12':{carried:[{id:'c2',t:'y'}]},'bad':{notes:[{id:'z',t:'no'}]}},acks:{'2026-12-11':{h:'cc',ts:9}}}));
  assert.equal(c.days['2026-12-12'].carried.length,2);assert.ok(!c.days.bad);assert.equal(c.acks['2026-12-11'].h,'cc')});
 test('v100d: textHash ignores trailing whitespace and CRLF',()=>{assert.equal(C.textHash('Hello\r\n'),C.textHash('Hello'));assert.notEqual(C.textHash('a'),C.textHash('b'))});
+test('v100f: mergeMurph takes visits lines and done marks additively, de-duplicated, with validation',()=>{
+ const c={};
+ assert.ok(C.mergeMurph(c,{days:{'2026-11-02':{visits:[{id:'v1',t:'HL Mando (Sriperumbudur)'}]},'2026-11-03':{visits:[{id:'v2',t:'Flender'}]}},done:[{date:'2026-12-11',sec:'pend',t:'Raichur claim'}]}));
+ assert.ok(!C.mergeMurph(c,{days:{'2026-11-02':{visits:[{id:'v1',t:'changed'}]}},done:[{date:'2026-12-11',sec:'pend',t:'  raichur   CLAIM '}]}));
+ assert.equal(c.days['2026-11-02'].visits.length,1);assert.equal(c.days['2026-11-02'].visits[0].t,'HL Mando (Sriperumbudur)');assert.equal(c.done.length,1);
+ assert.ok(C.mergeMurph(c,{done:[{date:'2026-12-08',sec:'pri',t:'Raichr Claim'},{date:'bad',sec:'pri',t:'x'},{date:'2026-12-08',sec:'nope',t:'x'}]}));
+ assert.equal(c.done.length,2)});

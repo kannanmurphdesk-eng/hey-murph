@@ -101,13 +101,24 @@ const bMK='heymurph.murph.v1';
 function bMd(){try{return JSON.parse(localStorage.getItem(bMK))||{}}catch(e){return{}}}
 let bMpAt=0;function bMpPing(){const n=Date.now();if(n-bMpAt<30000)return;bMpAt=n;try{if(window.HMMurph)window.HMMurph()}catch(e){}}
 const bMpTm=ts=>{if(!ts)return'';try{return new Date(ts).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true,timeZone:'Asia/Calcutta'})}catch(e){return''}};
+const bNorm=s=>String(s||'').trim().replace(/\s+/g,' ').toLowerCase();
+const bVisCust=t=>{const m=String(t||'').replace(/\s*\([^)]*\)\s*$/,'').trim();return /,/.test(m)?m.split(',').map(x=>x.trim()).filter(Boolean):[m].filter(Boolean)};
+const bVisits=D=>{const v=((bMd().days||{})[D]||{}).visits;return Array.isArray(v)?v:[]};
+// v100f: apply Murph's "done" marks to day-page lines once (marker in d[date].mx keeps a later untick). Runs after a sync so it never works on stale data.
+function bApplyDoneAll(){const L=bMd().done;if(!Array.isArray(L)||!L.length||!window.SyncCore)return false;let ch=false;
+ for(const m of L){const D=m.date,sec=m.sec,nt=bNorm(m.t),dd=bGet(D),arr=dd[sec];if(!Array.isArray(arr))continue;
+  const mid='d'+SyncCore.textHash(D+'|'+sec+'|'+nt);if(dd.mx&&dd.mx[mid])continue;
+  if(!arr.some(e=>e&&typeof e==='object'&&!e.done&&bNorm(e.t)===nt))continue;
+  bPut(D,x=>{x[sec]=(x[sec]||[]).map(e=>e&&typeof e==='object'&&bNorm(e.t)===nt?Object.assign({},e,{done:true}):e);x.mx=Object.assign({},x.mx,{[mid]:{done:1,ts:Date.now(),auto:1}})});ch=true}
+ return ch}
+window.addEventListener('hm-synced',()=>{try{if(bApplyDoneAll()&&typeof view!=='undefined'&&view==='book'&&!bkBusy)renderBook(true)}catch(e){console.warn('murph done',e)}});
 function bMp(D){bMpPing();const t=today(),dd=bGet(D),M=bMd(),md=(M.days||{})[D]||{},ak=(M.acks||{})[D],mx=dd.mx||{};
  const rel=D===t?'Today':D===bAdd(t,-1)?'Yesterday':D===bAdd(t,1)?'Tomorrow':'';
  const hd=`<div class="b-hd"><div class="b-title">Murph page<small>Hey Murph · the bridge between Kannan and Murph</small></div><div class="b-date"><span>Date:</span> <b>${bLong(D)}</b>${rel?`<span class="b-rel" data-brel="${rel}">${rel}</span>`:''}${D!==t?'<button type="button" class="b-today" data-btoday="1">← Back to today</button>':''}${bEdAllBtn()}<br>${bGotoCtrl()}${bDots(D)}</div></div>`;
  const km=dd.km||'',st=km.trim()?(ak&&window.SyncCore&&ak.h===SyncCore.textHash(km)?'<div class="b-mst ok">✓ Murph has read this</div>':'<div class="b-mst">Waiting for Murph</div>'):'';
  const L=hd+bCard('sky b-kb','Kannan → Murph <em>write here for Murph’s attention</em>',st+bNoteView('km','km',km,'Write to Murph — anything you want him to look at…'),false,'km');
  const nl=(md.notes||[]).slice().sort((a,b)=>(a.ts||0)-(b.ts||0)).map(n=>`<div class="b-ln"><span class="b-cb nb"></span><span class="t">${bReadTxt(n.t)}${n.ts?`<small class="b-msrc">${esc(bMpTm(n.ts))}</small>`:''}</span></div>`).join('');
- const bMpShow=c=>{const src=String(c.src||'');if(!/^\d{4}-\d{2}-\d{2}$/.test(src)||src>=D)return false;return !/\b(Damage Control|Preventive Damage Control|Overdue|Necessary|Quick Wins|Thankless|Focus List)\b/.test(String(c.sec||''))}; // v100e: only earlier-day day-page lines; task-page lines and anything dated today/later are hidden
+ const bMpShow=c=>{const src=String(c.src||'');if(!/^\d{4}-\d{2}-\d{2}$/.test(src)||src>=D)return false;if((M.done||[]).some(m=>m.date===src&&bNorm(m.t)===bNorm(c.t)))return false;return !/\b(Damage Control|Preventive Damage Control|Overdue|Necessary|Quick Wins|Thankless|Focus List)\b/.test(String(c.sec||''))}; // v100e: only earlier-day day-page lines; task-page lines and anything dated today/later are hidden
  const car=(md.carried||[]).filter(c=>bMpShow(c)&&!(mx[c.id]&&mx[c.id].clr)),open=car.filter(c=>!(mx[c.id]&&mx[c.id].done)).length;
  const cl=car.map(c=>{const dn=!!(mx[c.id]&&mx[c.id].done);return`<div class="b-ln${dn?' dn':''}">${bCb(dn,`data-bmx="${esc(c.id)}"`)}<span class="t">${bReadTxt(c.t)}<small class="b-msrc">from ${esc(c.src?bShort(c.src):'earlier')}${c.sec?' · '+esc(c.sec):''}</small></span><button type="button" class="b-mxc" data-bmxc="${esc(c.id)}" aria-label="Clear" title="Clear from this list">×</button></div>`}).join('');
  const R=bCard('slate b-mk','Murph → Kannan <em>notes for your attention</em>',nl||`<div class="b-empty">Nothing from Murph for this day.</div>`,false,'')
@@ -128,7 +139,8 @@ function bDay(D){const t=today(),lg=bLog(D),dd=bGet(D),h=bLogH();
  const top=bCard('salmon','Top 3 priorities',topLines,false,'pri');
  const todayL=bCard('sage',D===t?'Today’s tasks':'Tasks',bYestTaskBlock(D)+bFreeView('tdy','tdy',dd.tdy,'+ write a task for this day'),false,'tdy');
  const pend=bCard('peach','Pending',bFreeView('pend','pend',dd.pend,'+ write a pending item'),false,'pend');
- const L=hd+events+top+todayL+pend;
+ const vs=bVisits(D),vis=vs.length?bCard('slate b-mk','Visits <em>from intranet</em>',vs.map(v=>`<div class="b-ln"><span class="b-cb nb"></span><span class="t">${bReadTxt(v.t)}</span></div>`).join(''),false,''):'';
+ const L=hd+events+vis+top+todayL+pend;
  const calls=bCard('lav','Calls and emails',bFreeView('calls','calls',dd.calls,'+ call or email, e.g. Email: IISc – data sheets'),false,'calls');
  let hb='';(H.habits||[]).forEach((x,k)=>{if(x.dl){const ty=lg&&lg.type||'',more=['wo','hol','leave'];
    if(bIsEd('habits')){hb+=`<div class="b-hb"><span class="nm">Day log</span><div class="b-seg">${[['local','Local'],['out',bSpread()?'Out station':'Out stn'],['office','Office']].map(([v,n])=>`<button type="button" class="${v}${ty===v?' on':''}" data-bdl="${v}" data-bh="${k}">${n}</button>`).join('')}<select data-bdlm="${k}" class="${more.includes(ty)?'on':''}" aria-label="Other day type"><option value="">More…</option>${[['wo','WO'],['hol','Holiday'],['leave','Leave']].map(([v,n])=>`<option value="${v}"${ty===v?' selected':''}>${n}</option>`).join('')}</select></div></div>
@@ -151,7 +163,8 @@ function bMonth(M){const[y,m]=M.split('-').map(Number),first=new Date(y,m-1,1),n
  for(let d=1;d<=n;d++){const iso=`${M}-${String(d).padStart(2,'0')}`,lg=bLog(iso),dow=(lead+d-1)%7,ty=lg&&lg.type||(dow===0?'wo':'');if(lg&&lg.type&&iso<=t)cnt[lg.type]=(cnt[lg.type]||0)+1;
   const ev=(bGet(iso).ev||[]),open=0;
   const lines=[lg&&lg.place,...ev.map(x=>x.t)].filter(Boolean);
-  cells+=`<button type="button" class="b-cd ${ty}${iso===t?' tdy':''}" data-bday="${iso}"><b>${d}</b>${ty&&(lg||dow===0)?`<span class="mk">${BKLC[ty]||''}</span>`:''}${lines.slice(0,3).map(x=>`<i>${esc(x)}</i>`).join('')}${open?`<span class="nt${iso<t?' od':''}">${open}</span>`:''}</button>`}
+  const vv=bVisits(iso),vl=vv.filter(v=>!(lg&&lg.place&&bNorm(lg.place)===bNorm(bVisCust(v.t).join(', ')))).flatMap(v=>bVisCust(v.t));
+  cells+=`<button type="button" class="b-cd ${ty}${iso===t?' tdy':''}" data-bday="${iso}"${vv.length?` title="${esc(vv.map(v=>v.t).join(' · '))}"`:''}><b>${d}</b>${ty&&(lg||dow===0)?`<span class="mk">${BKLC[ty]||''}</span>`:''}${lines.slice(0,3).map(x=>`<i>${esc(x)}</i>`).join('')}${vl.slice(0,4-Math.min(3,lines.length)).map(x=>`<i class="mv">${esc(x)}</i>`).join('')}${vv.length?'<span class="mvd"></span>':''}${open?`<span class="nt${iso<t?' od':''}">${open}</span>`:''}</button>`}
  const rows=Math.ceil((lead+n)/7);for(let k=lead+n;k<rows*7;k++)cells+='<div class="b-cd off"></div>';
  const hd=`<div class="b-hd"><div class="b-title">Calendar<small>Hey Murph · month page · tap a day to open it</small></div><div class="b-date"><button type="button" class="b-mnav" data-bmm="-1" aria-label="Previous month">‹</button> <b>${bMon(M)}</b> <button type="button" class="b-mnav" data-bmm="1" aria-label="Next month">›</button>${M!==t.slice(0,7)?'<button type="button" class="b-today" data-bmnow="1">This month</button>':''}${bEdAllBtn()}</div></div>`;
  const lg='<div class="b-legend"><span style="--c:#ffb784">Out station</span><span style="--c:#bfe8c8">Local</span><span style="--c:#dfe5ff">Office</span><span style="--c:#fff3b8">WO</span><span style="--c:#ffd9a0">Holiday</span><span style="--c:#f7c6e0">Leave</span></div>';
@@ -167,7 +180,9 @@ function bMonth(M){const[y,m]=M.split('-').map(Number),first=new Date(y,m-1,1),n
  let hm=`<div class="b-mdl">${Array.from({length:n},(_,k)=>`<span>${k+1}</span>`).join('')}</div>`;
  (H.habits||[]).forEach(x=>{hm+=`<div class="b-hname">${esc(x.dl?'Day log':(x.name||'Habit'))}</div><div class="b-mdots" style="grid-template-columns:repeat(${n},1fr)">${Array.from({length:n},(_,k)=>{const iso=`${M}-${String(k+1).padStart(2,'0')}`;let c='';if(x.dl){const e=(x.log||{})[iso];c=e&&!e.del&&e.type?e.type:''}else c=(x.days||{})[iso]?'on':'';return`<span class="${c}${iso>t?' fut':''}" title="${iso}"></span>`}).join('')}</div>`});
  const habits=bCard('mint','Habits <em>month view</em>',hm+'<div class="b-legend"><span style="--c:#ff9a3d">Out station</span><span style="--c:#7ccf8f">Local</span><span style="--c:#9fb4ff">Office</span><span style="--c:#ffe27a">WO</span><span style="--c:#2fa84f">Done</span></div>');
- const R=meter+goals+coming+habits;
+ const vm=[];for(let d=1;d<=n;d++){const iso=`${M}-${String(d).padStart(2,'0')}`;bVisits(iso).forEach(v=>vm.push([iso,v.t]))}
+ const visc=vm.length?bCard('slate b-mk b-vlist','Visits <em>from intranet</em>',`<div class="b-vscroll">${vm.map(([d,x])=>`<div class="b-ev" data-bday="${d}"><time>${+d.slice(8)} ${new Date(d+'T12:00').toLocaleDateString('en-GB',{month:'short'})}</time><span class="t">${esc(x)}</span></div>`).join('')}</div>`,false):'';
+ const R=meter+visc+goals+coming+habits;
  return{L,R,pv:bMon(bAddM(M,-1)).split(' ')[0],nx:bMon(bAddM(M,1)).split(' ')[0],fo:bMon(M)}}
 // ---------- Task types ----------
 function bTypePage(t,idx){const L=bOpen().filter(i=>['focus','todo'].includes(i.list)&&bTypeOf(i,t)).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(a.created-b.created));

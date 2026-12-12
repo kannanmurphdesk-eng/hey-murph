@@ -51,7 +51,12 @@ function mergeMurph(c,doc){let ch=false;if(!c||!doc||typeof doc!=='object')retur
  const D=doc.days&&typeof doc.days==='object'?doc.days:{};
  for(const k of Object.keys(D)){if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||!D[k])continue;const t=c.days[k]=c.days[k]||{notes:[],carried:[]};t.notes=t.notes||[];t.carried=t.carried||[];
   for(const n of(D[k].notes||[]))if(n&&n.id&&typeof n.t==='string'&&!t.notes.some(x=>x.id===n.id)){t.notes.push({id:String(n.id),ts:+n.ts||0,t:n.t});ch=true}
-  for(const n of(D[k].carried||[]))if(n&&n.id&&typeof n.t==='string'&&!t.carried.some(x=>x.id===n.id)){t.carried.push({id:String(n.id),src:String(n.src||''),sec:String(n.sec||''),t:n.t,kind:String(n.kind||'')});ch=true}}
+  for(const n of(D[k].carried||[]))if(n&&n.id&&typeof n.t==='string'&&!t.carried.some(x=>x.id===n.id)){t.carried.push({id:String(n.id),src:String(n.src||''),sec:String(n.sec||''),t:n.t,kind:String(n.kind||'')});ch=true}
+  // v100f: visits lines for any day page (shown in Murph's ink as "Visits (from intranet)")
+  t.visits=t.visits||[];for(const n of(D[k].visits||[]))if(n&&n.id&&typeof n.t==='string'&&!t.visits.some(x=>x.id===n.id)){t.visits.push({id:String(n.id),ts:+n.ts||0,t:n.t});ch=true}}
+ // v100f: done marks — tick a specific day-page line (date + section tdy/pri/calls/pend/ev + text)
+ c.done=c.done||[];const nm=s=>String(s||'').trim().replace(/\s+/g,' ').toLowerCase();
+ for(const m of(Array.isArray(doc.done)?doc.done:[]))if(m&&/^\d{4}-\d{2}-\d{2}$/.test(m.date||'')&&['tdy','pri','calls','pend','ev'].includes(m.sec)&&typeof m.t==='string'&&m.t.trim()&&!c.done.some(x=>x.date===m.date&&x.sec===m.sec&&nm(x.t)===nm(m.t))){c.done.push({date:m.date,sec:m.sec,t:m.t,ts:+m.ts||0});ch=true}
  const A=doc.acks&&typeof doc.acks==='object'?doc.acks:{};
  for(const k of Object.keys(A)){const a=A[k];if(a&&typeof a.h==='string'&&(!c.acks[k]||(+a.ts||0)>(+c.acks[k].ts||0))){c.acks[k]={h:a.h,ts:+a.ts||0};ch=true}}
  return ch}
