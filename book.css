@@ -356,3 +356,17 @@ textarea.b-add{resize:none;overflow:hidden;min-height:23px;display:block;width:1
 .b-cu:hover,.b-cuix:hover{background:rgba(255,255,255,.45)}
 .b-endpg{flex:1;display:flex;align-items:center;justify-content:center;opacity:.5;text-align:center}
 #book.b-phone .b-tabs .b-tab.dv{margin-top:4px}
+/* v100b: white boxes — outline + coloured heading only; pens hidden until the block is touched */
+.b-card{background:#fff!important}
+.b-yest{background:transparent!important}
+.b-card.salmon>h3{color:#c4452f}.b-card.sage>h3{color:#2f7a2a}.b-card.sky>h3{color:#1f6aa8}.b-card.peach>h3{color:#b8650f}
+.b-card.lav>h3{color:#5e3fb0}.b-card.butter>h3{color:#8a7400}.b-card.mint>h3{color:#0f7d63}.b-card.pink>h3{color:#b0357a}
+.b-card.ice>h3{color:#1b7494}.b-card.coral>h3{color:#b8302f}
+.b-card>h3 em{color:inherit;opacity:.7}
+.b-card .b-ed{opacity:0;pointer-events:none;transition:opacity .18s ease}
+.b-card.b-penshow .b-ed,.b-card .b-ed.on{opacity:1;pointer-events:auto}
+@media (hover:hover){.b-card:hover .b-ed{opacity:1;pointer-events:auto}}
+.b-hd .b-ed-all{opacity:0;pointer-events:none;transition:opacity .18s ease}
+.b-hd.b-penshow .b-ed-all,.b-hd .b-ed-all.on{opacity:1;pointer-events:auto}
+@media (hover:hover){.b-book:has(.b-mini:hover) .b-hd .b-ed-all,.b-book:has(.b-cal:hover) .b-hd .b-ed-all{opacity:1;pointer-events:auto}}
+.b-mini .b-mh{color:#1f6aa8}

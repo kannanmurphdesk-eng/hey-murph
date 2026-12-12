@@ -340,6 +340,7 @@ function renderBook(force){const el=$('#book');if(!el)return;el.hidden=false;
  el.className=(ph?(bs.side==='R'?'b-phone b-up':'b-phone'):'b-spread')+(bkRib?' b-bm':'');
  el.innerHTML=`<div class="b-book"><div class="b-pg b-L"><div class="b-in">${S.L}</div>${ft.L}${goto}${bFolds(ph,'L')}</div><div class="b-spine">${rings}</div><div class="b-pg b-R"><div class="b-in">${S.R}</div>${ft.R}${goto}${bFolds(ph,'R')}</div><div class="b-holes">${holes}</div></div>${bTabs(ph)}`;
  if(keepJ&&$('#bJText'))$('#bJText').value=keepJ;
+ bPenApply();
  el.querySelectorAll('textarea.b-ruled, textarea.b-add').forEach(bGrow)}
 // ---------- smooth page turn (Web Animations, transforms only) ----------
 const BKDUR=700,BKEASE='cubic-bezier(.3,.08,.18,1)',BKP='perspective(2600px) ';
@@ -418,8 +419,20 @@ function bkOpenBook(sec,key){bkRib=false;bs={sec,key,side:'L'};view='book';rende
 // customers screen keeps the old look; a small bar leads back into the book
 (function(){const b=document.createElement('div');b.id='bkBar';b.innerHTML='<button type="button" data-k="cu">📖 Customer book</button><button type="button" data-k="day">← Back to today</button><button type="button" data-bkref="1">↻ Refresh <small>'+ (typeof APPV!=='undefined'?APPV:'') +'</small></button>';document.body.appendChild(b);
  b.addEventListener('click',e=>{if(e.target.closest('[data-bkref]')){bkRefresh();return}const k=(e.target.closest('[data-k]')||{}).dataset;if(!k||!k.k)return;bkOpenBook(k.k,k.k==='day'?today():0)})})();
+// v100b: pens stay hidden until their block (or the calendar, for the header ✎ Edit) is touched
+let bkPen=null;
+function bPenApply(){const b=$('#book');if(!b)return;
+ b.querySelectorAll('.b-penshow').forEach(x=>x.classList.remove('b-penshow'));if(!bkPen)return;
+ if(bkPen==='cal'){b.querySelectorAll('.b-hd').forEach(h=>h.classList.add('b-penshow'));return}
+ b.querySelectorAll('.b-card .b-ed').forEach(x=>{if(x.dataset.bed===bkPen)x.closest('.b-card').classList.add('b-penshow')})}
+function bPenPick(t){if(!t||!t.closest)return null;if(t.closest('[data-bed],[data-bedall]'))return bkPen;
+ if(t.closest('[data-bside],[data-bnav]'))return bkPen; // phone ‹ › page switch keeps the revealed pen
+ const m=t.closest('.b-mini,.b-cal');if(m)return 'cal';
+ const c=t.closest('.b-card');if(c&&c.querySelector('.b-ed'))return c.querySelector('.b-ed').dataset.bed;return null}
 // ---------- events ----------
 const bk=$('#book');
+bk.addEventListener('pointerdown',e=>{const n=bPenPick(e.target);if(n!==bkPen){bkPen=n;bPenApply()}},true);
+document.addEventListener('pointerdown',e=>{if(bkPen&&!e.target.closest('#book')){bkPen=null;bPenApply()}},true);
 bk.addEventListener('click',e=>{const q=s=>e.target.closest(s),D=bKeyOf(e.target);let b;
  if(b=q('[data-bkref]')){bkRefresh();return}
  if(b=q('[data-bkrib]')){bkRib=!bkRib;return bRedraw()}
