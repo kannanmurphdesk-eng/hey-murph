@@ -468,3 +468,11 @@ textarea.b-add{resize:none;overflow:hidden;min-height:23px;display:block;width:1
 .b-ilist li{position:relative}
 /* v100i: keep page content clear of the phone half-rings on the binding edge */
 #book.b-phone .b-L > .b-in,#book.b-phone .b-R > .b-in{padding-left:32px}
+/* v100i: Out station activity ring */
+.b-oring-row{display:flex;align-items:center;gap:14px}
+.b-oring{flex:none}
+.b-oring-n{font:700 20px var(--ui);fill:#222}
+.b-oring.perfect{filter:drop-shadow(0 0 5px rgba(255,184,0,.8))}
+.b-oring-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.b-ilist input.b-ick{border:1.8px solid #333!important;border-radius:3px!important;background:#fff!important;box-shadow:none!important;outline:none!important;padding:0!important;min-height:0!important}
+.b-ilist li:before{display:none!important}.b-ilist li{--stripe:transparent}

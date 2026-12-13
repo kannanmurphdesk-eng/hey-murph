@@ -177,7 +177,7 @@ function bApplyDoneAll(){const L=bMd().done;if(!Array.isArray(L)||!L.length||!wi
   if(!arr.some(e=>e&&typeof e==='object'&&!e.done&&bNorm(e.t)===nt))continue;
   bPut(D,x=>{x[sec]=(x[sec]||[]).map(e=>e&&typeof e==='object'&&bNorm(e.t)===nt?Object.assign({},e,{done:true}):e);x.mx=Object.assign({},x.mx,{[mid]:{done:1,ts:Date.now(),auto:1}})});ch=true}
  return ch}
-window.addEventListener('hm-synced',()=>{try{if(bApplyDoneAll()&&typeof view!=='undefined'&&view==='book'&&!bkBusy)renderBook(true)}catch(e){console.warn('murph done',e)}});
+window.addEventListener('hm-synced',()=>{try{bApplyDoneAll();if(typeof view!=='undefined'&&view==='book'&&!bkBusy)renderBook(true)}catch(e){console.warn('murph done',e)}}); // v100i: always redraw after a sync so month counts and day types reflect synced data
 function bMp(D){bMpPing();const t=today(),dd=bGet(D),M=bMd(),md=(M.days||{})[D]||{},ak=(M.acks||{})[D],mx=dd.mx||{};
  const rel=D===t?'Today':D===bAdd(t,-1)?'Yesterday':D===bAdd(t,1)?'Tomorrow':'';
  const hd=`<div class="b-hd"><div class="b-title">Murph page<small>Hey Murph · the bridge between Kannan and Murph</small></div><div class="b-date"><span>Date:</span> <b>${bLong(D)}</b>${rel?`<span class="b-rel" data-brel="${rel}">${rel}</span>`:''}${D!==t?'<button type="button" class="b-today" data-btoday="1">← Back to today</button>':''}${bEdAllBtn()}<br>${bGotoCtrl()}${bDots(D)}</div></div>`;
@@ -222,6 +222,9 @@ function bDay(D){const t=today(),lg=bLog(D),dd=bGet(D),h=bLogH();
  return{L,R,pv:bShort(bAdd(D,-1)),nx:bShort(bAdd(D,1)),fo:bShort(D)}}
 // ---------- Month ----------
 const BKLC={out:'Out',local:'Loc',office:'Off',wo:'WO',hol:'Hol',leave:'Lv'};
+// v100i: Apple-Watch-style activity ring for the month's Out station days (live from the habits log). Lap 1 fills to the benchmark (8); above 8 a second lap fills, complete ("perfect") at 10.
+function bOutRing(o){const R1=40,R2=30,C1=2*Math.PI*R1,C2=2*Math.PI*R2,p1=Math.min(o,BKOUT)/BKOUT,p2=Math.max(0,Math.min(o-BKOUT,2))/2,perfect=o>=10;
+ return `<svg class="b-oring${perfect?' perfect':''}" viewBox="0 0 100 100" width="104" height="104" role="img" aria-label="${o} of ${BKOUT} Out station days"><circle cx="50" cy="50" r="${R1}" fill="none" stroke="#ffd9c4" stroke-width="9"/>${p1>0?`<circle cx="50" cy="50" r="${R1}" fill="none" stroke="#fa4d1e" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(C1*p1).toFixed(2)} ${C1.toFixed(2)}" transform="rotate(-90 50 50)"/>`:''}${p2>0?`<circle cx="50" cy="50" r="${R2}" fill="none" stroke="#ffd9c4" stroke-width="7"/><circle cx="50" cy="50" r="${R2}" fill="none" stroke="${perfect?'#ffb800':'#ff7a3d'}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(C2*p2).toFixed(2)} ${C2.toFixed(2)}" transform="rotate(-90 50 50)"/>`:''}<text x="50" y="55" text-anchor="middle" class="b-oring-n">${o}/${BKOUT}</text></svg>`}
 function bMonth(M){const[y,m]=M.split('-').map(Number),first=new Date(y,m-1,1),n=new Date(y,m,0).getDate(),lead=first.getDay(),t=today(),h=bLogH();
  let cells='SMTWTFS'.split('').map(x=>`<div class="dw">${x}</div>`).join('');for(let k=0;k<lead;k++)cells+='<div class="b-cd off"></div>';
  const cnt={out:0,local:0,office:0,wo:0,hol:0,leave:0};
@@ -234,8 +237,9 @@ function bMonth(M){const[y,m]=M.split('-').map(Number),first=new Date(y,m-1,1),n
  const hd=`<div class="b-hd"><div class="b-title">Calendar<small>Hey Murph · month page · tap a day to open it</small></div><div class="b-date"><button type="button" class="b-mnav" data-bmm="-1" aria-label="Previous month">‹</button> <b>${bMon(M)}</b> <button type="button" class="b-mnav" data-bmm="1" aria-label="Next month">›</button>${M!==t.slice(0,7)?'<button type="button" class="b-today" data-bmnow="1">This month</button>':''}${bEdAllBtn()}</div></div>`;
  const lg='<div class="b-legend"><span style="--c:#ffb784">Out station</span><span style="--c:#bfe8c8">Local</span><span style="--c:#dfe5ff">Office</span><span style="--c:#fff3b8">WO</span><span style="--c:#ffd9a0">Holiday</span><span style="--c:#e3d4fb">Leave</span></div>';
  const ov=`<div class="b-card sky g"><h3>Month overview <em>events and Day log</em></h3><div class="b-cal" style="grid-template-rows:18px repeat(${rows},1fr)">${cells}</div>${lg}</div>`;
- const o=cnt.out,places=h?Object.keys(h.log||{}).filter(d=>d.startsWith(M)&&!h.log[d].del&&h.log[d].type==='out'&&d<=t).sort().map(d=>`${+d.slice(8)}${h.log[d].place?' '+h.log[d].place:''}`):[];
- const meter=bCard('peach',`Out station days <em>benchmark ${BKOUT} · 10 is perfect</em>`,`<div class="b-meter"><u style="width:${Math.min(100,o*10)}%"></u><s style="left:80%"></s></div><div class="b-hb"><span style="font:700 20px Kalam">${o} of ${BKOUT}</span><span class="b-mut" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(places.join(' · ')||'none logged yet')}</span><span class="b-tag">${o>=BKOUT?'benchmark met':(BKOUT-o)+' to go'}</span></div><div class="b-mut">Local ${cnt.local} · Office ${cnt.office} · WO ${cnt.wo} · Holiday ${cnt.hol} · Leave ${cnt.leave}</div>`);
+ const o=cnt.out,places=h?Object.keys(h.log||{}).filter(d=>d.startsWith(M)&&!h.log[d].del&&h.log[d].type==='out').sort().map(d=>`${+d.slice(8)}${h.log[d].place?' '+h.log[d].place:''}`):[];
+ const ring=bOutRing(o);
+ const meter=bCard('peach','Out station days <em>benchmark '+BKOUT+' · 10 is perfect</em>',`<div class="b-oring-row">${ring}<div class="b-oring-txt"><div class="b-mut" style="overflow:hidden;text-overflow:ellipsis">${esc(places.join(' · ')||'none logged yet')}</div><div class="b-mut">${o>=10?'Perfect — 10 or more':o>=BKOUT?'benchmark met · '+(10-o)+' to perfect':(BKOUT-o)+' to go'}</div><div class="b-mut b-ocounts">Local ${cnt.local} · Office ${cnt.office} · WO ${cnt.wo} · Holiday ${cnt.hol} · Leave ${cnt.leave}</div></div></div>`);
  const L=hd+ov;
  const mg=bGet(M);
  const goals=bCard('salmon','Month goals / key items',bFreeView('goals','goals',mg.goals,'+ add a goal for '+bMon(M)),false,'goals');
