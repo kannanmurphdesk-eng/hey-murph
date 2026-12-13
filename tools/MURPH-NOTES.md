@@ -54,3 +54,9 @@ files on display; those files are left untouched.
 * **`done`** — marks one day-page line done: `date`, `sec` (`tdy` Today's tasks, `pri` Top 3, `calls`, `pend`, `ev`) and the line text (case/space-insensitive). After the app's next sync it ticks that line in its own data (once; a marker `d[date].mx["d…"]` lets Kannan untick later), and the script and the Murph page treat the line as done, so it is never carried. Murph never edits `heymurph-data.json`.
 * Script: `murph_carry.py --visits-file visits.json --done-file done.json --apply --out-dir out/` (visits.json = `{"YYYY-MM-DD":"text" or ["text",...]}`, done.json = `[{"date","sec","t"}]`); both go into the same single new file, and lines already present in existing notes files are skipped.
 * Kannan's own Day log entry (Customer field) is not touched; the intranet list is shown beside it.
+
+## v100g (13 Dec 2026) — Journal, Inbox, Archive
+- The day pages no longer show Calls and emails, Notes, Notes for tomorrow. The data is NOT deleted: it stays in `meta.book.d[date].calls / notes / tmr` and is shown read-only on the new Archive page.
+- New Journal entries are stored as `meta.book.d[date].jl[] = {id, t, at, ed?}` (`at` = created, ISO with +05:30; `ed` = edited). The old single-text `jnl` is kept and shown without a time.
+- Journal entries are plain text, never tasks: `murph_carry.py` never reads `jl`/`jnl` (script logic unchanged), the Inbox and the Murph page never list them.
+- The small Inbox on the day page lists earlier-day unticked items (same sources as the carry-over). Visits never go in it.

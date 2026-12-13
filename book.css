@@ -406,3 +406,19 @@ textarea.b-add{resize:none;overflow:hidden;min-height:23px;display:block;width:1
 #book.b-phone .b-cd .mvd{width:5px;height:5px}
 .b-vlist{flex:none}.b-vlist .b-vscroll{max-height:132px;overflow-y:auto;overscroll-behavior:contain}.b-vlist .b-ev{padding:1px 0}.b-vlist .b-ev .t{font-size:13.5px;line-height:1.2}
 #book.b-phone .b-vlist .b-vscroll{max-height:200px}
+
+/* v100g: Journal entries (plain timestamped text), Inbox, Journal page, Archive */
+.b-jle{display:flex;gap:8px;align-items:baseline;padding:2px 0}
+.b-jle time{flex:none;min-width:58px;font:700 11px var(--ui);color:#1b7494}
+.b-jle time.nb{visibility:hidden}
+.b-jle .t{flex:1;min-width:0;font:400 17px/1.45 Kalam,cursive;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.b-jle textarea.b-add{flex:1;min-width:0}
+.b-jed{flex:none;font:600 10px var(--ui);opacity:.55}
+.b-jgd{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 0 2px;font:700 13px var(--ui);color:#1b7494;border-bottom:1px solid rgba(27,116,148,.25);cursor:pointer;margin-top:4px}
+.b-jgd em{font-weight:400;opacity:.7}
+.b-jr>.b-body,.b-arc>.b-body{flex:1;min-height:0;overflow-y:auto}
+.b-inbox{flex:1;min-width:0}
+.b-inbox .b-iscroll{max-height:118px;overflow-y:auto;overscroll-behavior:contain}
+.b-inbox .b-ln .t{font-size:15px;line-height:1.25}
+.b-ascr{padding-bottom:4px}
+#book.b-phone .b-jle .t{font-size:16px}

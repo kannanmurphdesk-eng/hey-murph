@@ -31,7 +31,13 @@ function mergeObj(l,r){if(!r)return l;if(!l)return r;return(r.updatedAt||0)>(l.u
 function mergeMeta(l,r){let m=mergeObj(l,r);if(!m)return m;const a=l&&l.importantDates,b=r&&r.importantDates;const n=!a?b:!b?a:((b.updatedAt||0)>(a.updatedAt||0)?b:a);if(n&&m.importantDates!==n)m=Object.assign({},m,{importantDates:n});
  const bk=mergeBook(l&&l.book,r&&r.book);if(bk&&m.book!==bk)m=Object.assign({},m,{book:bk});return m}
 // v97: meta.book.d holds journal-book day/month entries keyed YYYY-MM-DD / YYYY-MM; each key merges on its own updatedAt (newest wins).
-function mergeBook(a,b){if(!a||!a.d)return b&&b.d?b:a;if(!b||!b.d)return a;const d={};for(const k of new Set([...Object.keys(a.d),...Object.keys(b.d)])){const x=a.d[k],y=b.d[k];d[k]=!x?y:!y?x:((y.updatedAt||0)>(x.updatedAt||0)?y:x)}return{d,updatedAt:Math.max(a.updatedAt||0,b.updatedAt||0)}}
+// v100g: day entries merge newest-wins, but journal entries (jl) from both copies are kept (union by id; the later-edited text wins per id).
+function mergeDay(x,y){const w=(y.updatedAt||0)>(x.updatedAt||0)?y:x,l=w===x?y:x;
+ if(!Array.isArray(l.jl)||!l.jl.length)return w;const m={},ord=[];
+ for(const e of[...(Array.isArray(w.jl)?w.jl:[]),...l.jl]){if(!e||!e.id)continue;const o=m[e.id];if(!o){m[e.id]=e;ord.push(e.id)}else if(String(e.ed||e.at||'')>String(o.ed||o.at||''))m[e.id]=e}
+ const jl=ord.map(id=>m[id]).sort((p,q)=>String(p.at||'').localeCompare(String(q.at||'')));
+ return JSON.stringify(jl)===JSON.stringify(w.jl||[])?w:Object.assign({},w,{jl})}
+function mergeBook(a,b){if(!a||!a.d)return b&&b.d?b:a;if(!b||!b.d)return a;const d={};for(const k of new Set([...Object.keys(a.d),...Object.keys(b.d)])){const x=a.d[k],y=b.d[k];d[k]=!x?y:!y?x:mergeDay(x,y)}return{d,updatedAt:Math.max(a.updatedAt||0,b.updatedAt||0)}}
 // Business Journal entries get a stable id (legacy rows: date + text hash) so edits merge per row and are not wiped.
 function bjHash(s){let h=0x811c9dc5;for(const ch of String(s||'')){h^=ch.charCodeAt(0);h=Math.imul(h,0x01000193)>>>0}return h.toString(36)}
 function normBiz(arr){const seen={};return(arr||[]).filter(e=>e).map(e=>{if(e.deleted){if(!e.id)return null;seen[e.id]=1;return{id:e.id,deleted:true,updatedAt:e.updatedAt||0}}

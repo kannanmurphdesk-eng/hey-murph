@@ -39,6 +39,8 @@ function bFlushEd(){clearTimeout(bNoteT);
  document.querySelectorAll('#book [data-bnote]').forEach(n=>{const f=n.dataset.bnote,v=n.value,D=bKeyOf(n);if((bGet(D)[f]||'')!==v)bPut(D,x=>{x[f]=v})});
  document.querySelectorAll('#book [data-bprit]').forEach(p=>{const k=+p.dataset.bprit,v=p.value,D=bs.key;if(((bPri(D)[k]||{}).t||'')!==v)bPriPut(D,k,{t:v})});
  document.querySelectorAll('#book [data-bfreet]').forEach(bFlushFree);
+ document.querySelectorAll('#book [data-bjlt]').forEach(bFlushJl);
+ document.querySelectorAll('#book [data-badd="jl"]').forEach(a=>{const v=a.value.trim();if(v){a.value='';bJlAdd(bKeyOf(a),v)}});
  document.querySelectorAll('#book [data-btkt]').forEach(bFlushTk);
  document.querySelectorAll('#book [data-bcust]').forEach(c=>{const v=c.value.trim(),cur=bLog(bs.key);if((cur&&cur.place||'')!==v)bSetLog(+c.dataset.bcust,{place:v})});
  document.querySelectorAll('#book [data-bplan]').forEach(pl=>{const v=pl.value.trim(),cur=bLog(bs.key);if((cur&&cur.plan||'')!==v)bSetLog(+pl.dataset.bplan,{plan:v})});
@@ -96,6 +98,69 @@ const bAddLn=(kind,ph,extra='')=>`<div class="b-ln"><span class="b-cb nb"></span
 const bDots=d=>{const w=new Date(d+'T12:00').getDay();return`<span class="b-dots">${'SMTWTFS'.split('').map((x,k)=>`<u class="${k===w?'on':''}">${x}</u>`).join('')}</span>`};
 const bBinoc='<svg class="b-binoc" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="15.5" r="3.5"/><circle cx="17.5" cy="15.5" r="3.5"/><path d="M6.5 12V7.2A2.2 2.2 0 0 1 8.7 5h1.3M17.5 12V7.2A2.2 2.2 0 0 0 15.3 5h-1.3M10 5h4M9.5 15.5h5"/></svg>';
 function bGotoCtrl(){const v=(bs.sec==='day'||bs.sec==='mp')?bs.key:today();return`<label class="b-goto" title="Go to date">${bBinoc}<input type="date" data-bgoto="1" value="${v}" aria-label="Go to date"></label>`}
+// ---------- v100g: Journal entries (plain timestamped text), Inbox backlog, Journal page, Archive ----------
+const bIsoIST=ms=>new Date(ms+19800000).toISOString().slice(0,19)+'+05:30';
+const bJTm=iso=>{if(!iso)return'';try{const d=new Date(iso);if(isNaN(d))return'';return d.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'Asia/Calcutta'})}catch(e){return''}};
+const bJRaw=a=>(Array.isArray(a)?a:[]).filter(e=>e&&typeof e==='object'&&e.id).map(e=>Object.assign({},e));
+const bJl=D=>bJRaw(bGet(D).jl).sort((p,q)=>String(p.at||'').localeCompare(String(q.at||'')));
+function bJlAdd(D,v){const now=Date.now();bPut(D,x=>{x.jl=bJRaw(x.jl);x.jl.push({id:'j'+now.toString(36)+Math.random().toString(36).slice(2,6),t:v,at:bIsoIST(now)})})}
+function bFlushJl(el){if(!el)return;const D=bKeyOf(el),id=el.dataset.bjlt,v=el.value,cur=bJRaw(bGet(D).jl).find(e=>e.id===id);if(!cur||!v.trim()||cur.t===v)return;
+ bPut(D,x=>{x.jl=bJRaw(x.jl).map(e=>e.id===id?Object.assign(e,{t:v,ed:bIsoIST(Date.now())}):e)})}
+function bJournalBody(D,dd){const ed=bIsEd('jnl');let h='';
+ if(String(dd.jnl||'').trim())h+=ed?`<textarea class="b-ruled" data-bnote="jnl" placeholder="earlier note">${esc(dd.jnl)}</textarea>`:`<div class="b-read">${bReadTxt(dd.jnl)}</div>`;
+ bJl(D).forEach(e=>{h+=`<div class="b-jle" data-bjl="${esc(e.id)}"><time>${esc(bJTm(e.at))}</time>${ed?`<textarea class="b-add" data-bjlt="${esc(e.id)}" maxlength="4000" rows="1" aria-label="Journal entry">${esc(e.t)}</textarea>`:`<span class="t">${bReadTxt(e.t)}</span>`}${e.ed?`<small class="b-jed">edited ${esc(bJTm(e.ed))}</small>`:''}</div>`});
+ if(ed)h+=`<div class="b-jle"><time class="nb"></time><textarea class="b-add" data-badd="jl" maxlength="4000" rows="1" enterkeyhint="done" placeholder="+ add a journal entry (Shift+Enter for a new line)"></textarea></div>`;
+ return h}
+// Inbox: backlog = unticked lines on earlier day pages (same sources as the Murph page carry-over). Journal entries and visits are never in it.
+const BINB=[['tdy',"Today's tasks"],['pri','Top 3'],['calls','Calls and emails'],['pend','Pending']];
+function bBacklog(D){const all=bD(),days=Object.keys(all).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&k<=D).sort(),lo=bAdd(D,-30),open=[],doneAt={},mine=new Set();
+ const dn=(t,dt)=>{const n=bNorm(t);if(n&&dt>(doneAt[n]||''))doneAt[n]=dt};
+ (bMd().done||[]).forEach(m=>dn(m.t,m.date));
+ for(const k of days){const v=all[k]||{};
+  BINB.forEach(([f,nm])=>{(Array.isArray(v[f])?v[f]:[]).forEach((e,i)=>{if(!e||typeof e!=='object'||!String(e.t||'').trim())return;
+   if(e.done)dn(e.t,k);else if(k===D)mine.add(bNorm(e.t));else if(k>=lo)open.push({k:'l',src:k,f,i,sec:nm,t:String(e.t).trim()})})});
+  const tm=bTmrLines(v.tmr);if(tm.length){const nx=bAdd(k,1),yt=Array.isArray((all[nx]||{}).yt)?all[nx].yt:[];
+   tm.forEach((t,i)=>{const y=yt[i],d=!!(y&&typeof y==='object'?y.done:y);if(d)dn(t,nx);else if(k<D&&k>=lo)open.push({k:'y',src:k,i,sec:'Notes for tomorrow',t})})}}
+ const seen=new Set(),out=[];
+ open.sort((a,b)=>a.src.localeCompare(b.src)).forEach(it=>{const n=bNorm(it.t);if(seen.has(n)||mine.has(n)||(doneAt[n]&&doneAt[n]>=it.src))return;seen.add(n);out.push(it)});
+ return out}
+function bInbox(D){const L=bBacklog(D),body=L.length?`<div class="b-iscroll">${L.map(it=>`<div class="b-ln"><button type="button" class="b-cb" data-binb="${it.k}|${it.src}|${it.f||''}|${it.i}" aria-label="Done"></button><span class="t">${esc(it.t)}<small class="b-msrc">from ${esc(bShort(it.src))} · ${esc(it.sec)}</small></span></div>`).join('')}</div>`:`<div class="b-empty">Inbox is clear — no backlog.</div>`;
+ return bCard('sky b-inbox',`Inbox${L.length?` <em>${L.length} backlog</em>`:''}`,body,false,'')}
+function bInboxTick(s){const[k,src,f,i]=s.split('|'),n=+i;
+ if(k==='y'){const nx=bAdd(src,1),cnt=bTmrLines(bGet(src).tmr).length;bPut(nx,x=>{const a=Array.from({length:cnt},(_,j)=>!!(Array.isArray(x.yt)?(x.yt[j]&&typeof x.yt[j]==='object'?x.yt[j].done:x.yt[j]):0));a[n]=true;x.yt=a})}
+ else if(f==='pri')bPriPut(src,n,{done:true});else bListPut(src,f,n,{done:true})}
+// Journal page: every day's entries, newest first, grouped by date (reads the same d[date].jl entries as the day pages)
+function bJrRows(){const all=bD(),rows=[];let n=0;
+ Object.keys(all).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)).sort().reverse().forEach(D=>{const v=all[D]||{},es=[];
+  const leg=String(v.jnl||'').trim();if(leg)es.push({t:leg,leg:1});
+  bJl(D).slice().reverse().forEach(e=>es.push(e));
+  if(es.length){rows.push({h:D});es.forEach(e=>{rows.push({D,e});n++})}});
+ return{rows,n}}
+function bJrPages(){const ph=!bSpread(),cap=ph?26:27,per=ph?28:58,{rows,n}=bJrRows(),pages=[];let cur=[],u=0,last=null;
+ const W=r=>r.h?1.8:String(r.e.t).split('\n').reduce((a,l)=>a+Math.max(1,Math.ceil(l.length/per)),0)+.3;
+ rows.forEach((r,i)=>{let w=W(r);
+  // a heading is kept together with its first entry (never ends a page)
+  if(r.h&&rows[i+1])w+=W(rows[i+1]);
+  if(u+w>cap&&cur.length){pages.push(cur);cur=[];u=0}
+  if(!r.h&&!cur.length&&last)cur.push({h:r.D,cont:1}),u+=1.8;
+  cur.push(r);u+=W(r);last=r.h?r.h:r.D});
+ if(cur.length)pages.push(cur);
+ return{pages,n}}
+const bJrCount=()=>Math.max(1,bJrPages().pages.length);
+function bJrPage(p){const{pages,n}=bJrPages(),N=Math.max(1,pages.length);if(p>=N)return bEndPage('End of the Journal');const pg=pages[p]||[];
+ const hd=`<div class="b-hd"><div class="b-title">Journal<small>Hey Murph · all days · newest first · page ${p+1} of ${N}</small></div><div class="b-date"><span>Entries:</span> <b>${n}</b></div></div>`;
+ const body=pg.length?pg.map(r=>r.h?`<button type="button" class="b-jgd" data-bday="${r.h}">${esc(bLong(r.h))}${r.cont?' <em>(continued)</em>':''}</button>`:`<div class="b-jle">${r.e.leg?'<time class="nb"></time>':`<time>${esc(bJTm(r.e.at))}</time>`}<span class="t">${bReadTxt(r.e.t)}</span>${r.e.ed?`<small class="b-jed">edited ${esc(bJTm(r.e.ed))}</small>`:''}</div>`).join(''):'<div class="b-empty">No journal entries yet. Write them in the Journal box on a day page.</div>';
+ return hd+bCard('ice b-jr g','Journal <em>plain text · timestamped</em>',body,false,'')}
+function bJrSpread(j){return{L:bJrPage(2*j),R:bJrPage(2*j+1),fo:'Journal'}}
+// Archive: read-only home of the removed Calls and emails / Notes / Notes for tomorrow boxes (their data stays in the file)
+function bArchive(){const all=bD(),days=Object.keys(all).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)).sort().reverse();
+ const grp=(fn)=>days.map(D=>{const h=fn(all[D]||{},D);return h?`<button type="button" class="b-jgd" data-bday="${D}">${esc(bLong(D))}</button>${h}`:''}).join('')||'<div class="b-empty">Nothing archived.</div>';
+ const calls=grp(v=>bList(v.calls).filter(e=>e.t).map(e=>`<div class="b-ln${e.done?' dn':''}"><span class="b-cb nb"></span><span class="t">${e.done?'✓ ':''}${bReadTxt(e.t)}</span></div>`).join(''));
+ const txt=f=>grp(v=>String(v[f]||'').trim()?`<div class="b-read">${bReadTxt(String(v[f]).trim())}</div>`:'');
+ const hd=`<div class="b-hd"><div class="b-title">Archive<small>Hey Murph · read-only · old Calls and emails, Notes, Notes for tomorrow</small></div></div>`;
+ const L=hd+bCard('lav g b-arc','Calls and emails <em>archived</em>',`<div class="b-ascr">${calls}</div>`,false,'');
+ const R=bCard('butter g b-arc','Notes <em>archived</em>',`<div class="b-ascr">${txt('notes')}</div>`,false,'')+bCard('pink g b-arc','Notes for tomorrow <em>archived</em>',`<div class="b-ascr">${txt('tmr')}</div>`,false,'');
+ return{L,R,fo:'Archive'}}
 // ---------- Murph page (v100d): the bridge between Kannan and Murph ----------
 const bMK='heymurph.murph.v1';
 function bMd(){try{return JSON.parse(localStorage.getItem(bMK))||{}}catch(e){return{}}}
@@ -141,7 +206,6 @@ function bDay(D){const t=today(),lg=bLog(D),dd=bGet(D),h=bLogH();
  const pend=bCard('peach','Pending',bFreeView('pend','pend',dd.pend,'+ write a pending item'),false,'pend');
  const vs=bVisits(D),vis=vs.length?bCard('slate b-mk','Visits <em>from intranet</em>',vs.map(v=>`<div class="b-ln"><span class="b-cb nb"></span><span class="t">${bReadTxt(v.t)}</span></div>`).join(''),false,''):'';
  const L=hd+events+vis+top+todayL+pend;
- const calls=bCard('lav','Calls and emails',bFreeView('calls','calls',dd.calls,'+ call or email, e.g. Email: IISc – data sheets'),false,'calls');
  let hb='';(H.habits||[]).forEach((x,k)=>{if(x.dl){const ty=lg&&lg.type||'',more=['wo','hol','leave'];
    if(bIsEd('habits')){hb+=`<div class="b-hb"><span class="nm">Day log</span><div class="b-seg">${[['local','Local'],['out',bSpread()?'Out station':'Out stn'],['office','Office']].map(([v,n])=>`<button type="button" class="${v}${ty===v?' on':''}" data-bdl="${v}" data-bh="${k}">${n}</button>`).join('')}<select data-bdlm="${k}" class="${more.includes(ty)?'on':''}" aria-label="Other day type"><option value="">More…</option>${[['wo','WO'],['hol','Holiday'],['leave','Leave']].map(([v,n])=>`<option value="${v}"${ty===v?' selected':''}>${n}</option>`).join('')}</select></div></div>
    <div class="b-hb"><span class="nm">Customer</span><input class="b-cust" data-bcust="${k}" value="${esc(lg&&lg.place||'')}" placeholder="${ty==='office'?'no visit today — or write anything':'customer / place — write anything'}" maxlength="80" enterkeyhint="done"></div>
@@ -151,9 +215,9 @@ function bDay(D){const t=today(),lg=bLog(D),dd=bGet(D),h=bLogH();
     if(lg&&lg.plan)hb+=`<div class="b-hb"><span class="nm">Remarks</span><span class="t">${esc(lg.plan)}</span></div>`}}
   else hb+=`<div class="b-hb"><span class="nm">${esc(x.name||'Habit')}</span>${bCb(!!(x.days||{})[D],`data-bhab="${k}"`)}${bIsEd('habits')?`<span class="b-mut">${(x.days||{})[D]?'done':'tick when done'}</span>`:((x.days||{})[D]?'<span class="b-mut">done</span>':'')}</div>`});
  const habits=bCard('mint','Habits / Day log',hb,false,'habits');
- const notes=`<div class="b-row">${bCard('butter','Notes',bYestNoteBlock(D)+bNoteView('notes','notes',dd.notes,'write…'),false,'notes')}${bCard('pink','Notes for tomorrow',bNoteView('tmr','tmr',dd.tmr,'for tomorrow…'),false,'tmr')}</div>`;
- const journal=bCard('ice','Journal',bNoteView('jnl','jnl',dd.jnl,'a thought, idea or decision…'),false,'jnl');
- const R=`<div class="b-row" style="flex:none">${bkMini(D)}${calls}</div>`+habits+notes+journal;
+ 
+ const journal=bCard('ice b-jcard','Journal <em>plain text · timestamped</em>',bJournalBody(D,dd),false,'jnl');
+ const R=`<div class="b-row" style="flex:none">${bkMini(D)}${bInbox(D)}</div>`+habits+journal;
  return{L,R,pv:bShort(bAdd(D,-1)),nx:bShort(bAdd(D,1)),fo:bShort(D)}}
 // ---------- Month ----------
 const BKLC={out:'Out',local:'Loc',office:'Off',wo:'WO',hol:'Hol',leave:'Lv'};
@@ -315,12 +379,12 @@ function bCuPage(p){const L=bCuL(),P=bCuPages(),V=window.HMVault||{};
  return hd+bCard('mint b-roomy',`${esc(chunk[0]&&chunk[0].r||'Customers')} <em>${chunk.length} on this page</em>`,rows||'<div class="b-empty">Nothing here.</div>')}
 function bCuSpread(j){return{L:bCuPage(2*j),R:bCuPage(2*j+1),fo:'Customer Universe'}}
 // v100 navigation helpers
-const bNavSec=()=>['day','mp','month','tk','cu'].includes(bs.sec);
-const bPageCount=()=>bs.sec==='tk'?BKTP.length:bs.sec==='cu'?bCuPages():0;
-function bCanNav(dir){if(bs.sec==='day'||bs.sec==='mp'||bs.sec==='month')return true;if(bs.sec!=='tk'&&bs.sec!=='cu')return false;const k=+bs.key||0;
+const bNavSec=()=>['day','mp','month','jr','tk','cu'].includes(bs.sec);
+const bPageCount=()=>bs.sec==='tk'?BKTP.length:bs.sec==='cu'?bCuPages():bs.sec==='jr'?bJrCount():0;
+function bCanNav(dir){if(bs.sec==='day'||bs.sec==='mp'||bs.sec==='month')return true;if(bs.sec!=='tk'&&bs.sec!=='cu'&&bs.sec!=='jr')return false;const k=+bs.key||0;
  if(!bSpread()){const pn=2*k+(bs.side==='R'?1:0)+dir;return pn>=0&&pn<bPageCount()}const N=Math.ceil(bPageCount()/2);return k+dir>=0&&k+dir<N}
-const bDivI=s=>({day:0,month:0,mp:.5,tk:1,cu:2,settings:3})[s]??1;
-function bPageLab(side){const k=+bs.key||0,pn=2*k+(side==='R'?1:0);if(bs.sec==='tk'){const P=BKTP[pn];return P?P.n:''}if(bs.sec==='cu')return pn<bCuPages()?'Customer Universe · p.'+(pn+1):'';return''}
+const bDivI=s=>({day:0,month:0,mp:.5,jr:.7,tk:1,cu:2,ar:2.5,settings:3})[s]??1;
+function bPageLab(side){const k=+bs.key||0,pn=2*k+(side==='R'?1:0);if(bs.sec==='tk'){const P=BKTP[pn];return P?P.n:''}if(bs.sec==='jr')return pn<bJrCount()?'Journal · p.'+(pn+1):'';if(bs.sec==='cu')return pn<bCuPages()?'Customer Universe · p.'+(pn+1):'';return''}
 // ---------- Settings ----------
 function bkSettings(){const sl=($('#syncLine')||{}).textContent||'Sync status unknown';
  const hd=`<div class="b-hd"><div class="b-title">Settings<small>Hey Murph · ${typeof APPV!=='undefined'?APPV:''}</small></div></div>`;
@@ -329,15 +393,17 @@ function bkSettings(){const sl=($('#syncLine')||{}).textContent||'Sync status un
  const tr=bCard('peach','Travel data',`<div class="b-mut">Day log types and customers for the month shown on the Calendar page.</div><div class="b-btns"><button type="button" class="b-btn" data-bkset="csv">Export month CSV</button></div>`);
  const L=hd+sync+hab+tr;
  const order=bCard('butter','How the book works',`<div class="b-mut">The book has three divisions: Calendar (day pages and the month), Tasks (Focus List, DC, PDC, Overdue, Necessary, Quick Wins and Thankless — ten open lines each — plus the Delivery and Payment sheets) and Customer Universe. Every page stands alone: only tick boxes and text boxes, nothing linked, except that Events show the Day log and Notes for tomorrow appear on the next day as From yesterday. Lift the folded corner (or swipe, or press ← →) to turn the page; on the phone each page is one screen, and day pages have a second half below (swipe up at the bottom). The Murph page is the bridge between you and Murph: write for Murph’s attention on the left (your writing is blue); Murph’s notes and the lines carried over from earlier days are on the right (black) — tick or clear them there. Boxes open in a reading view; tap ✎ on a box (or Edit on the page) to write, then ✓ Done.</div>`);
- const how=bCard('lav','Bookmarks for the rest',`<div class="b-mut">Calendar, Month, the Murph page, each Tasks page, Customer Universe and Settings open from the 🔖 bookmark ribbon (or the B key on a computer). Each of those pages has a “← Back to today” button to return to today’s Day page. The ↻ Refresh button (with the version next to it) syncs from Dropbox and, if a newer app is waiting, updates and reloads in one tap. Open a date from the Calendar, the small month, or Go to date, and you land on that day in the flow.</div>`);
+ const how=bCard('lav','Bookmarks for the rest',`<div class="b-mut">Calendar, Month, the Murph page, Journal (every day's timestamped entries), each Tasks page, Customer Universe, Archive (the removed Calls, Notes and Notes for tomorrow) and Settings open from the 🔖 bookmark ribbon (or the B key on a computer). Each of those pages has a “← Back to today” button to return to today’s Day page. The ↻ Refresh button (with the version next to it) syncs from Dropbox and, if a newer app is waiting, updates and reloads in one tap. Open a date from the Calendar, the small month, or Go to date, and you land on that day in the flow.</div>`);
  return{L,R:order+how}}
 // ---------- linear frame ----------
 function bSpreadOf(){const s=bs;
  if(s.sec==='day')return bDay(s.key);if(s.sec==='mp')return bMp(s.key);if(s.sec==='month')return bMonth(s.key);if(s.sec==='settings')return bkSettings();
+ if(s.sec==='ar')return bArchive();
+ if(s.sec==='jr'){s.key=Math.max(0,Math.min(Math.ceil(bJrCount()/2)-1,+s.key||0));return bJrSpread(s.key)}
  if(s.sec==='cu'){s.key=Math.max(0,Math.min(bCuSpreads()-1,+s.key||0));return bCuSpread(s.key)}
  if(s.sec!=='tk'){const m={del:7,pay:8}[s.sec];s.sec='tk';s.key=m!=null?Math.floor(m/2):0;s.side=m!=null&&m%2?'R':'L'}
  s.key=Math.max(0,Math.min(BKTN-1,+s.key||0));return bTkSpread(s.key)}
-function bLabel(n){if(!n)return'';if(n.sec==='day')return n.key===today()?'Today':bShort(n.key);if(n.sec==='mp')return'Murph page';if(n.sec==='month')return'Calendar';if(n.sec==='tk')return'Tasks';if(n.sec==='cu')return'Customer Universe';return n.sec==='settings'?'Settings':''}
+function bLabel(n){if(!n)return'';if(n.sec==='day')return n.key===today()?'Today':bShort(n.key);if(n.sec==='mp')return'Murph page';if(n.sec==='jr')return'Journal';if(n.sec==='ar')return'Archive';if(n.sec==='month')return'Calendar';if(n.sec==='tk')return'Tasks';if(n.sec==='cu')return'Customer Universe';return n.sec==='settings'?'Settings':''}
 function bDayLab(D){const t=today();if(D===t)return'Today';if(D===bAdd(t,-1))return'Yesterday';if(D===bAdd(t,1))return'Tomorrow';return bShort(D)}
 function bFeet(ph){const todayB='<span class="b-pgn b-back" data-btoday="1">← Back to today</span>';
  const pgn=(attr,lab,off)=>`<span class="b-pgn${off?' off':''}" ${attr}>${lab}</span>`;
@@ -347,7 +413,7 @@ function bFeet(ph){const todayB='<span class="b-pgn b-back" data-btoday="1">← 
                R:`<div class="b-ft">${fo(`<button type="button" class="b-vnav" data-bside="-1" aria-label="Page 1">↓</button>`)}</div>`};
   return{L:`<div class="b-ft">${fo('')}</div>`,R:`<div class="b-ft">${fo('')}</div>`}}
  const lab=bLabel(bs)||'';
- if(bs.sec==='tk'||bs.sec==='cu'){const pl=bPageLab;
+ if(bs.sec==='tk'||bs.sec==='cu'||bs.sec==='jr'){const pl=bPageLab;
   if(ph)return{L:`<div class="b-ft">${todayB}${fo(pl('L'))}<span class="b-pgn off"></span></div>`,R:`<div class="b-ft">${todayB}${fo(pl('R'))}<span class="b-pgn off"></span></div>`};
   return{L:`<div class="b-ft">${todayB}${fo(pl('L'))}<span class="b-pgn off"></span></div>`,R:`<div class="b-ft"><span class="b-pgn off"></span>${fo(pl('R'))}${todayB}</div>`}}
  if(ph)return{L:`<div class="b-ft">${todayB}${fo(`<button type="button" class="b-vnav" data-bside="1" aria-label="Other side">↑</button> ${lab}`)}<span class="b-pgn off"></span></div>`,
@@ -356,7 +422,7 @@ function bFeet(ph){const todayB='<span class="b-pgn b-back" data-btoday="1">← 
         R:`<div class="b-ft"><span class="b-pgn off"></span>${fo(lab)}${todayB}</div>`}}
 let bkRib=false;
 function bTabs(ph){const act=bs.sec==='tk'?'tk'+(2*(+bs.key||0)+(ph&&bs.side==='R'?1:0)):bs.sec;
- const R=[['day','Calendar','Cal','#ffb3a6','dv'],['month','Month','Month','#a9d4f5',''],['mp','Murph page','Murph','#c8b6ff','dv'],...BKTP.map((P,i)=>['tk'+i,P.n.replace('Preventive Damage Control','PDC').replace('Damage Control','DC'),P.k,P.tc,i===0?'dv':'']),['cu','Customer Universe','Cust','#7fd3c4','dv'],['settings','Settings','⚙','#1e2a5a','']];
+ const R=[['day','Calendar','Cal','#ffb3a6','dv'],['month','Month','Month','#a9d4f5',''],['mp','Murph page','Murph','#c8b6ff','dv'],['jr','Journal','Jrnl','#bfe6f2',''],...BKTP.map((P,i)=>['tk'+i,P.n.replace('Preventive Damage Control','PDC').replace('Damage Control','DC'),P.k,P.tc,i===0?'dv':'']),['cu','Customer Universe','Cust','#7fd3c4','dv'],['ar','Archive','Arch','#d9d9d9',''],['settings','Settings','⚙','#1e2a5a','']];
  const ver=typeof APPV!=='undefined'?APPV:'';
  return`<button type="button" class="b-ref" data-bkref="1" title="Refresh: sync from Dropbox, and update the app if a new version is waiting">↻ <span class="b-ref-lab">Refresh</span> <small>${esc(ver)}</small></button>
  <button type="button" class="b-rib${bkRib?' on':''}" data-bkrib="1" aria-label="Bookmarks" title="Bookmarks">🔖</button>
@@ -548,11 +614,12 @@ bk.addEventListener('click',e=>{const q=s=>e.target.closest(s),D=bKeyOf(e.target
  if(b=q('[data-byt]')){const k=+b.dataset.byt,D=bs.key,n=bYestLines(D).length;bPut(D,x=>{const a=Array.from({length:n},(_,i)=>!!(Array.isArray(x.yt)?(x.yt[i]&&typeof x.yt[i]==='object'?x.yt[i].done:x.yt[i]):0));a[k]=!a[k];x.yt=a});return bRedraw()}
  if(b=q('[data-bside]'))return bSlide(+b.dataset.bside);
  if(b=q('[data-bcold]')){const d=+b.dataset.bcold,k=bs.key+d,N=bColdN();if(k<0||k>=N)return;return bTurn(d,()=>{bs={sec:'cold',key:k,side:'L'}})}
- if(b=q('[data-btab]')){const k=b.dataset.btab;if(k==='day')return bGo('day',today());if(k==='month')return bGo('month',today().slice(0,7));if(k==='mp')return bGo('mp',today());if(k==='cu')return bGo('cu',0);if(k==='settings')return bGo('settings',0);if(k.startsWith('tk')){const pn=+k.slice(2);return bGo('tk',Math.floor(pn/2),bSpread()?'L':(pn%2?'R':'L'))}return}
+ if(b=q('[data-btab]')){const k=b.dataset.btab;if(k==='day')return bGo('day',today());if(k==='month')return bGo('month',today().slice(0,7));if(k==='mp')return bGo('mp',today());if(k==='jr')return bGo('jr',0);if(k==='ar')return bGo('ar',0);if(k==='cu')return bGo('cu',0);if(k==='settings')return bGo('settings',0);if(k.startsWith('tk')){const pn=+k.slice(2);return bGo('tk',Math.floor(pn/2),bSpread()?'L':(pn%2?'R':'L'))}return}
  if(b=q('[data-btk]')){const id=b.dataset.btk,k=+b.dataset.bi;bTkPut(id,k,{done:!bTkBoxes(id)[k].done});return bRedraw()}
  if(b=q('[data-bcu]')){const V=window.HMVault;if(V&&V.open)V.open(b.dataset.bcu);return}
  if(b=q('[data-bcupg]')){const pn=+b.dataset.bcupg;return bGo('cu',Math.floor(pn/2),bSpread()?'L':(pn%2?'R':'L'))}
  if(b=q('[data-bcuact]')){const V=window.HMVault||{},a=b.dataset.bcuact;if(a==='connect'&&V.connect)V.connect();else if(a==='refresh'&&V.refresh){toast('Refreshing the customer list…');Promise.resolve(V.refresh()).then(bRedraw)}else if(a==='home'&&V.home)V.home();else bkGoCust();return}
+ if(b=q('[data-binb]')){bInboxTick(b.dataset.binb);return bRedraw()}
  if(b=q('[data-bmx]')){const id=b.dataset.bmx,D=bs.key;bPut(D,x=>{x.mx=Object.assign({},x.mx);const c=x.mx[id]||{};x.mx[id]=c.done?{ts:Date.now()}:{done:1,ts:Date.now()}});return bRedraw()}
  if(b=q('[data-bmxc]')){const id=b.dataset.bmxc,D=bs.key;bPut(D,x=>{x.mx=Object.assign({},x.mx);x.mx[id]={clr:1,ts:Date.now()}});return bRedraw()}
  if(b=q('[data-btoday]'))return bGo(bs.sec==='mp'?'mp':'day',today());
@@ -590,7 +657,7 @@ bk.addEventListener('change',e=>{const g=e.target.closest('[data-bgoto]');if(g){
  const hb=e.target.closest('[data-bkhab]');if(hb){const h=H.habits[+hb.dataset.bkhab],v=hb.value.trim();if(h&&v&&v!==h.name){h.name=v;H.updatedAt=Date.now();hsave();toast('Habit renamed')}return}
  const c=e.target.closest('[data-bcust]');if(c){const v=c.value.trim(),cur=bLog(bs.key);if((cur&&cur.place||'')!==v){c.blur();bSetLog(+c.dataset.bcust,{place:v})}return}
  const pl=e.target.closest('[data-bplan]');if(pl){const v=pl.value.trim(),cur=bLog(bs.key);if((cur&&cur.plan||'')!==v){pl.blur();bSetLog(+pl.dataset.bplan,{plan:v})}}});
-bk.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const a=e.target.closest('[data-badd]'),c=e.target.closest('[data-bcust],[data-bplan],[data-bkid],[data-bkhab],[data-bprit],[data-bfreet],[data-btkt]');if(c){e.preventDefault();c.blur();return}if(!a)return;e.preventDefault();
+bk.addEventListener('keydown',e=>{if(e.key!=='Enter')return;if(e.shiftKey&&e.target.closest&&e.target.closest('[data-badd="jl"],[data-bjlt]'))return;const a=e.target.closest('[data-badd]'),c=e.target.closest('[data-bcust],[data-bplan],[data-bkid],[data-bkhab],[data-bprit],[data-bfreet],[data-btkt]');if(c){e.preventDefault();c.blur();return}if(!a)return;e.preventDefault();
  const v=a.value.trim(),D=bKeyOf(a),kind=a.dataset.badd;if(!v)return;a.value='';a.blur();
  if(kind==='task'||kind==='tdy')bPut(D,x=>{(x.tdy=x.tdy||[]).push({t:v,done:false})});
  else if(kind==='pend')bPut(D,x=>{(x.pend=x.pend||[]).push({t:v,done:false})});
@@ -602,16 +669,20 @@ bk.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const a=e.target.clo
  else if(kind==='type'){if(add(v,'todo')){const i=items[items.length-1];const tg=a.dataset.btag;if(tg&&!i.tags.includes(tg))i.tags.push(tg);save()}}
  else if(kind==='call'||kind==='calls')bPut(D,x=>{(x.calls=x.calls||[]).push({t:v,done:false})});
  else if(kind==='goal'||kind==='goals')bPut(D,x=>{(x.goals=x.goals||[]).push({t:v,done:false})});
+ else if(kind==='jl')bJlAdd(D,v);
  else if(kind==='ev'){const m=v.match(/^(\d{1,2}[:.]\d{2})\s*(.*)$/);bPut(D,x=>{(x.ev=x.ev||[]).push(m?{tm:m[1].replace('.',':'),t:m[2]||v}:{tm:'',t:v});x.ev.sort((p,q)=>(p.tm||'99').localeCompare(q.tm||'99'))})}
  bRedraw()});
 let bNoteT=null;
 function bFlushFree(el){if(!el)return;const D=bKeyOf(el),key=el.dataset.bfreet,k=+el.dataset.bi,v=el.value;const cur=(bList(bGet(D)[key])[k]||{}).t||'';if(cur!==v)bListPut(D,key,k,{t:v})}
 bk.addEventListener('input',e=>{if(e.target.matches&&e.target.matches('textarea.b-ruled,textarea.b-add'))bGrow(e.target);const ct=e.target.closest('[data-bcoldt],[data-bcoldn]');if(ct){clearTimeout(bNoteT);bNoteT=setTimeout(bFlushCold,700)}const po=e.target.closest('[data-bpot],[data-bpoc],[data-bpom],[data-bpos],[data-bpod]');if(po){clearTimeout(bNoteT);bNoteT=setTimeout(bFlushPO,700)}const tk=e.target.closest('[data-btkt]');if(tk){clearTimeout(bNoteT);const el=tk;bNoteT=setTimeout(()=>bFlushTk(el),700);return}const n=e.target.closest('[data-bnote]');if(n){const f=n.dataset.bnote,v=n.value,D=bKeyOf(n);clearTimeout(bNoteT);bNoteT=setTimeout(()=>bPut(D,x=>{x[f]=v}),700);return}
  const p=e.target.closest('[data-bprit]');if(p){const k=+p.dataset.bprit,v=p.value,D=bs.key;clearTimeout(bNoteT);bNoteT=setTimeout(()=>bPriPut(D,k,{t:v}),700);return}
+ const jt=e.target.closest('[data-bjlt]');if(jt){clearTimeout(bNoteT);bNoteT=setTimeout(()=>bFlushJl(jt),900);return}
  const f=e.target.closest('[data-bfreet]');if(!f)return;clearTimeout(bNoteT);const el=f;bNoteT=setTimeout(()=>bFlushFree(el),700)});
 bk.addEventListener('focusout',e=>{const tk=e.target.closest('[data-btkt]');if(tk){clearTimeout(bNoteT);bFlushTk(tk)}const n=e.target.closest('[data-bnote]');if(n){clearTimeout(bNoteT);const f=n.dataset.bnote,v=n.value,D=bKeyOf(n);if((bGet(D)[f]||'')!==v)bPut(D,x=>{x[f]=v})}
  const p=e.target.closest('[data-bprit]');if(p){clearTimeout(bNoteT);const k=+p.dataset.bprit,v=p.value,D=bs.key;if(((bPri(D)[k]||{}).t||'')!==v)bPriPut(D,k,{t:v})}
  const f=e.target.closest('[data-bfreet]');if(f){clearTimeout(bNoteT);bFlushFree(f)}
+ const jt=e.target.closest('[data-bjlt]');if(jt){clearTimeout(bNoteT);bFlushJl(jt)}
+ const ja=e.target.closest('[data-badd="jl"]');if(ja&&ja.value.trim()){const v=ja.value.trim();ja.value='';bJlAdd(bKeyOf(ja),v);bPend=true}
  const ct=e.target.closest('[data-bcoldt],[data-bcoldn]');if(ct){clearTimeout(bNoteT);bFlushCold()}
  const po=e.target.closest('[data-bpot],[data-bpoc],[data-bpom],[data-bpos],[data-bpod]');if(po){clearTimeout(bNoteT);bFlushPO()}
  setTimeout(()=>{if(bPend&&view==='book'&&!(document.activeElement&&bk.contains(document.activeElement)&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)))renderBook(true)},50)});
@@ -621,7 +692,7 @@ function bResetTx(p){if(!p)return;p.style.transition='';p.style.transform='';p.s
 bk.addEventListener('touchstart',e=>{if(e.target.closest('[data-bfold]')){bTX=null;return}if(e.touches.length!==1||bkBusy){bTX=null;return}const t=e.touches[0];bTX={x:t.clientX,y:t.clientY,ts:performance.now(),f:/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||!!e.target.closest('.b-tabs,.b-goto,.b-ref'),axis:0,p:null,target:e.target,tg:e.target};e.target.addEventListener('touchmove',bTM,{passive:false});e.target.addEventListener('touchend',bTE);e.target.addEventListener('touchcancel',bTC)},{passive:true});
 function bTM(e){if(e.currentTarget!==bk&&bk.contains(e.target))return;if(!bTX||bTX.f)return;const t=e.touches[0],dx=t.clientX-bTX.x,dy=t.clientY-bTX.y;
  if(!bTX.axis){if(Math.abs(dx)<10&&Math.abs(dy)<10)return;
-  if(Math.abs(dy)>Math.abs(dx)){if(bSpread()||bs.sec==='tk'||bs.sec==='cu'||bCanScroll(bTX.target,dy)||(dy<0&&bs.side==='R')||(dy>0&&bs.side==='L')){bTX.f=true;return}
+  if(Math.abs(dy)>Math.abs(dx)){if(bSpread()||bs.sec==='tk'||bs.sec==='cu'||bs.sec==='jr'||bCanScroll(bTX.target,dy)||(dy<0&&bs.side==='R')||(dy>0&&bs.side==='L')){bTX.f=true;return}
    bTX.axis='v';bTX.p=bk.querySelector('.b-R');if(bTX.p){bTX.p.style.willChange='transform';bTX.p.style.transition='none';if(e.cancelable)e.preventDefault()}}
   else{if(!bNavSec()){bTX.f=true;return}const dir=dx<0?1:-1;if(!bCanNav(dir)||bkBusy){bTX.f=true;return}bTX.axis='h';bTX.dir=dir;bTX.D=bkDragBegin(dir,bTX.x,bTX.y,'touch')}}
  if(bTX.axis==='v'){if(e.cancelable)e.preventDefault();const R=bTX.p,h=R.offsetHeight||innerHeight;let y=bs.side==='R'?Math.min(h,Math.max(0,dy)):Math.min(h,Math.max(0,h+dy));bTX.y=y;R.style.transform=`translate3d(0,${y}px,0)`;bTX.dy=dy;return}

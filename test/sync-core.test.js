@@ -94,3 +94,10 @@ test('v100f: mergeMurph takes visits lines and done marks additively, de-duplica
  assert.equal(c.days['2026-11-02'].visits.length,1);assert.equal(c.days['2026-11-02'].visits[0].t,'HL Mando (Sriperumbudur)');assert.equal(c.done.length,1);
  assert.ok(C.mergeMurph(c,{done:[{date:'2026-12-08',sec:'pri',t:'Raichr Claim'},{date:'bad',sec:'pri',t:'x'},{date:'2026-12-08',sec:'nope',t:'x'}]}));
  assert.equal(c.done.length,2)});
+test('v100g: journal entries d[date].jl are unioned by id across devices; newest edit wins; other fields still newest-wins',()=>{
+ const mk=(d,u)=>({updatedAt:u,items:[],book:{d,updatedAt:u}});
+ const L=mk({'2026-12-13':{jl:[{id:'a',t:'phone 1',at:'2026-12-13T10:00:00+05:30'},{id:'b',t:'old',at:'2026-12-13T11:00:00+05:30'}],updatedAt:50}},50);
+ const R=mk({'2026-12-13':{jl:[{id:'b',t:'edited',at:'2026-12-13T11:00:00+05:30',ed:'2026-12-13T12:00:00+05:30'},{id:'c',t:'laptop',at:'2026-12-13T09:00:00+05:30'}],tmr:'x',updatedAt:40}},60);
+ const m=C.mergeMeta(L,R),jl=m.book.d['2026-12-13'].jl;
+ assert.deepEqual(jl.map(e=>e.id),['c','a','b']);assert.equal(jl[2].t,'edited');assert.equal(m.book.d['2026-12-13'].updatedAt,50);
+ const m2=C.mergeMeta(R,L);assert.deepEqual(m2.book.d['2026-12-13'].jl.map(e=>e.id),['c','a','b'])});
