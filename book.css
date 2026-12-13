@@ -422,3 +422,47 @@ textarea.b-add{resize:none;overflow:hidden;min-height:23px;display:block;width:1
 .b-inbox .b-ln .t{font-size:15px;line-height:1.25}
 .b-ascr{padding-bottom:4px}
 #book.b-phone .b-jle .t{font-size:16px}
+
+/* ===== v100i ===== */
+/* Inbox: plain list with real tick boxes */
+.b-inbox{flex:1;min-width:0;background:#fff}
+.b-inbox .b-iscroll{max-height:none}
+.b-ilist{list-style:none;margin:0;padding:0;max-height:150px;overflow-y:auto;overscroll-behavior:contain}
+.b-ilist li{margin:0;padding:0;border:0}
+.b-ilist label{display:flex;align-items:baseline;gap:8px;padding:4px 2px;cursor:pointer;border-bottom:1px solid rgba(0,0,0,.06)}
+.b-ilist li:last-child label{border-bottom:0}
+.b-ilist input.b-ick{flex:none;width:17px;height:17px;margin:0;align-self:center;accent-color:#1e2a5a;cursor:pointer}
+.b-ilist .t{flex:1;min-width:0;font:400 16px/1.3 Kalam,cursive;color:var(--ink);overflow-wrap:anywhere}
+.b-ilist .b-ifrom{flex:none;font:400 11px var(--ui);color:#8a8f9c;white-space:nowrap}
+#book.b-phone .b-ilist{max-height:190px}
+#book.b-phone .b-ilist input.b-ick{width:19px;height:19px}
+/* metallic black binder rings: each ring arcs from a hole on the left page into the matching hole on the right page */
+.b-spine i{left:-38px;width:76px;height:34px;border-radius:0;background:none;box-shadow:none;border:0;border-image:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
+.b-spine i:before,.b-spine i:after{display:none}
+.b-spine i svg{display:block;position:absolute;left:0;top:0}
+.b-spine i b{position:absolute;top:26px;width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#555963 0,#16171b 50%,#030304 100%);box-shadow:inset 0 1px 2px rgba(0,0,0,.9),0 0 0 1.5px rgba(255,255,255,.6),0 1px 1px rgba(0,0,0,.3)}
+.b-spine i b.hl{left:6.5px}.b-spine i b.hr{left:58.5px}
+#book.b-phone .b-holes{width:22px}
+#book.b-phone .b-holes i{left:-1px;width:22px;height:30px;border-radius:0;background:none;box-shadow:none;border:0;border-image:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
+#book.b-phone .b-holes i svg{display:block;position:absolute;left:0;top:0}
+#book.b-phone .b-holes i b.hh{position:absolute;left:0;top:20px;width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#555963 0,#16171b 50%,#030304 100%);box-shadow:inset 0 1px 2px rgba(0,0,0,.9),0 0 0 1.5px rgba(255,255,255,.6)}
+/* phone: mini calendar above the Inbox so the Inbox list gets the full width */
+#book.b-phone .b-row:has(> .b-inbox){flex-direction:column}
+#book.b-phone .b-row:has(> .b-inbox)>*{width:100%}
+/* calligraphy headings */
+@font-face{font-family:'BkScript';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/PinyonScript-latin.woff2) format('woff2')}
+.b-title{font:400 46px/1.05 BkScript,'Snell Roundhand',cursive;letter-spacing:0;padding-top:2px}
+#book.b-phone .b-title{font-size:38px}
+/* v100i: day type in the day-page header; the selected day in the mini calendar keeps its day-type colour */
+.b-hdt{display:inline-block;margin-top:4px;padding:1px 10px;border-radius:10px;font:700 12px var(--ui);border:1px solid rgba(0,0,0,.12);background:#eee}
+.b-hdt.out{background:#ffb784}.b-hdt.local{background:#bfe8c8}.b-hdt.office{background:#dfe5ff}.b-hdt.wo{background:#fff3b8}.b-hdt.hol{background:#ffd9a0}.b-hdt.leave{background:#e3d4fb;border-color:#b9a3e6}
+.b-cd.leave{background:#e3d4fb!important}
+.b-mg .lt-leave{background:#e3d4fb!important}
+.b-mg button.sel{background:transparent!important;color:#111!important;outline:2.5px solid #1e2a5a;outline-offset:-2px}
+.b-title{white-space:nowrap}
+.b-hd .b-title{font-size:44px}
+#book.b-phone .b-hd .b-title{font-size:38px}
+.b-ilist input.b-ick{appearance:none;-webkit-appearance:none;border:1.8px solid #333;border-radius:3px;background:#fff;position:relative}
+.b-ilist input.b-ick:checked{background:#1e2a5a;border-color:#1e2a5a}
+.b-ilist input.b-ick:checked:after{content:"";position:absolute;left:4px;top:1px;width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.b-ilist li{position:relative}

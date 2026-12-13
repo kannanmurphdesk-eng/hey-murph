@@ -23,7 +23,7 @@ const BKSHORT={'damage control':'DC','preventive damage control':'PDC','overdue'
 const BKTP=[{id:'focus',n:'Focus List',k:'Focus',noTick:true,c:'salmon',tc:'#ffd0a6',d:'Ten open lines for what matters now.'},
  {id:'dc',n:'Damage Control',k:'DC',c:'coral',tc:'#ff9d9d',d:BKT[0].d},{id:'pdc',n:'Preventive Damage Control',k:'PDC',c:'peach',tc:'#ffc98f',d:BKT[1].d},
  {id:'nt',n:'Necessary',k:'NT',c:'sage',tc:'#b3dfa4',d:BKT[3].d},
- {id:'qw',n:'Quick Wins',k:'QW',c:'mint',tc:'#9fe3cc',d:BKT[4].d},
+ // v100i: the Quick Wins page is hidden too (data tk-qw kept untouched)
  // v100h: Overdue, Thankless, Delivery and Payment pages are hidden (removed from the book and bookmarks); their data (tk-od, tk-th, sheet-del, sheet-pay) is kept untouched and shown read-only in Archive
  // v100d: the PO funnel page is hidden (removed from the book and bookmarks); its data (items list 'po', sheet-po) is kept untouched in the data file
  ];
@@ -125,11 +125,19 @@ function bBacklog(D){const all=bD(),days=Object.keys(all).filter(k=>/^\d{4}-\d{2
  const seen=new Set(),out=[];
  open.sort((a,b)=>a.src.localeCompare(b.src)).forEach(it=>{const n=bNorm(it.t);if(seen.has(n)||mine.has(n)||(doneAt[n]&&doneAt[n]>=it.src))return;seen.add(n);out.push(it)});
  return out}
-function bInbox(D){const L=bBacklog(D),body=L.length?`<div class="b-iscroll">${L.map(it=>`<div class="b-ln"><button type="button" class="b-cb" data-binb="${it.k}|${it.src}|${it.f||''}|${it.i}" aria-label="Done"></button><span class="t">${esc(it.t)}<small class="b-msrc">from ${esc(bShort(it.src))} · ${esc(it.sec)}</small></span></div>`).join('')}</div>`:`<div class="b-empty">Inbox is clear — no backlog.</div>`;
- return bCard('sky b-inbox',`Inbox${L.length?` <em>${L.length} backlog</em>`:''}`,body,false,'')}
-function bInboxTick(s){const[k,src,f,i]=s.split('|'),n=+i;
+function bInbox(D){const L=bBacklog(D),body=L.length?`<ul class="b-ilist">${L.map(it=>`<li><label><input type="checkbox" class="b-ick" data-binb="${it.k}|${it.src}|${it.f||''}|${it.i}|${esc(it.t)}" aria-label="Done"><span class="t">${esc(it.t)}</span><small class="b-ifrom">from ${esc(bShort(it.src))}</small></label></li>`).join('')}</ul>`:`<div class="b-empty">Inbox is clear — no backlog.</div>`;
+ return bCard('b-inbox',`Inbox${L.length?` <em>${L.length} backlog</em>`:''}`,body,false,'')}
+// v100i: tick = mark the source line done. The row carries its source day/section/index AND its text: if the index no longer holds that text
+// (list edited meanwhile), the line is found by its text; every earlier-day copy of the same text is ticked too, so the row cannot stay behind.
+function bInboxTick(s){const p=s.split('|'),k=p[0],src=p[1],f=p[2],n=+p[3],txt=p.slice(4).join('|'),nt=bNorm(txt);
+ const mark=(day,sec,i)=>{const a=bGet(day)[sec];if(!Array.isArray(a))return false;let j=-1;
+  if(a[i]&&typeof a[i]==='object'&&bNorm(a[i].t)===nt)j=i;else j=a.findIndex(e=>e&&typeof e==='object'&&bNorm(e.t)===nt&&!e.done);
+  if(j<0)return false;if(sec==='pri')bPriPut(day,j,{done:true});else bListPut(day,sec,j,{done:true});return true};
  if(k==='y'){const nx=bAdd(src,1),cnt=bTmrLines(bGet(src).tmr).length;bPut(nx,x=>{const a=Array.from({length:cnt},(_,j)=>!!(Array.isArray(x.yt)?(x.yt[j]&&typeof x.yt[j]==='object'?x.yt[j].done:x.yt[j]):0));a[n]=true;x.yt=a})}
- else if(f==='pri')bPriPut(src,n,{done:true});else bListPut(src,f,n,{done:true})}
+ else mark(src,f,n);
+ // same text still open on another earlier day: tick those copies as well
+ if(nt){const D=bs.sec==='day'?bs.key:today();Object.keys(bD()).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&d<D).forEach(d=>{BINB.forEach(([sec])=>{const a=bGet(d)[sec];if(!Array.isArray(a))return;a.forEach((e,j)=>{if(e&&typeof e==='object'&&!e.done&&bNorm(e.t)===nt){if(sec==='pri')bPriPut(d,j,{done:true});else bListPut(d,sec,j,{done:true})}})})})}
+}
 // Journal page: every day's entries, newest first, grouped by date (reads the same d[date].jl entries as the day pages)
 function bJrRows(){const all=bD(),rows=[];let n=0;
  Object.keys(all).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)).sort().reverse().forEach(D=>{const v=all[D]||{},es=[];
@@ -153,18 +161,7 @@ function bJrPage(p){const{pages,n}=bJrPages(),N=Math.max(1,pages.length);if(p>=N
  const body=pg.length?pg.map(r=>r.h?`<button type="button" class="b-jgd" data-bday="${r.h}">${esc(bLong(r.h))}${r.cont?' <em>(continued)</em>':''}</button>`:`<div class="b-jle">${r.e.leg?'<time class="nb"></time>':`<time>${esc(bJTm(r.e.at))}</time>`}<span class="t">${bReadTxt(r.e.t)}</span>${r.e.ed?`<small class="b-jed">edited ${esc(bJTm(r.e.ed))}</small>`:''}</div>`).join(''):'<div class="b-empty">No journal entries yet. Write them in the Journal box on a day page.</div>';
  return hd+bCard('ice b-jr g','Journal <em>plain text · timestamped</em>',body,false,'')}
 function bJrSpread(j){return{L:bJrPage(2*j),R:bJrPage(2*j+1),fo:'Journal'}}
-// Archive: read-only home of the removed Calls and emails / Notes / Notes for tomorrow boxes (their data stays in the file)
-function bArchive(){const all=bD(),days=Object.keys(all).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)).sort().reverse();
- const grp=(fn)=>days.map(D=>{const h=fn(all[D]||{},D);return h?`<button type="button" class="b-jgd" data-bday="${D}">${esc(bLong(D))}</button>${h}`:''}).join('')||'<div class="b-empty">Nothing archived.</div>';
- const pend=grp(v=>bList(v.pend).filter(e=>e.t).map(e=>`<div class="b-ln${e.done?' dn':''}"><span class="b-cb nb"></span><span class="t">${e.done?'✓ ':''}${bReadTxt(e.t)}</span></div>`).join(''));
- const calls=grp(v=>bList(v.calls).filter(e=>e.t).map(e=>`<div class="b-ln${e.done?' dn':''}"><span class="b-cb nb"></span><span class="t">${e.done?'✓ ':''}${bReadTxt(e.t)}</span></div>`).join(''));
- const txt=f=>grp(v=>String(v[f]||'').trim()?`<div class="b-read">${bReadTxt(String(v[f]).trim())}</div>`:'');
- const hd=`<div class="b-hd"><div class="b-title">Archive<small>Hey Murph · read-only · old Calls and emails, Notes, Notes for tomorrow, Pending, Overdue, Thankless, Delivery, Payment</small></div></div>`;
- const L=hd+bCard('lav g b-arc','Calls and emails <em>archived</em>',`<div class="b-ascr">${calls}</div>`,false,'')+bCard('peach b-arc','Pending <em>archived</em>',`<div class="b-ascr">${pend}</div>`,false,'')+bCard('butter b-arc','Notes <em>archived</em>',`<div class="b-ascr">${txt('notes')}</div>`,false,'')+bCard('pink b-arc','Notes for tomorrow <em>archived</em>',`<div class="b-ascr">${txt('tmr')}</div>`,false,'');
- const tkA=id=>bList((all['tk-'+id]||{}).b).filter(e=>e.t).map(e=>`<div class="b-ln${e.done?' dn':''}"><span class="b-cb nb"></span><span class="t">${e.done?'✓ ':''}${bReadTxt(e.t)}</span></div>`).join('')||'<div class="b-empty">Nothing archived.</div>';
- const shA=id=>{const v=all['sheet-'+id]||{},r=bList(v.rows).filter(e=>e.t).map(e=>`<div class="b-ln${e.done?' dn':''}"><span class="b-cb nb"></span><span class="t">${e.done?'✓ ':''}${bReadTxt(e.t)}</span></div>`).join(''),n=String(v.notes||'').trim();return (r+(n?`<div class="b-read">${bReadTxt(n)}</div>`:''))||'<div class="b-empty">Nothing archived.</div>'};
- const R=bCard('butter b-arc','Overdue <em>archived</em>',`<div class="b-ascr">${tkA('od')}</div>`,false,'')+bCard('lav b-arc','Thankless <em>archived</em>',`<div class="b-ascr">${tkA('th')}</div>`,false,'')+bCard('peach b-arc','Delivery <em>archived</em>',`<div class="b-ascr">${shA('del')}</div>`,false,'')+bCard('pink b-arc','Payment <em>archived</em>',`<div class="b-ascr">${shA('pay')}</div>`,false,'');
- return{L,R,fo:'Archive'}}
+// v100i: the Archive page is removed from the book (nothing archived is shown anywhere); the old data stays untouched in the file.
 // ---------- Murph page (v100d): the bridge between Kannan and Murph ----------
 const bMK='heymurph.murph.v1';
 function bMd(){try{return JSON.parse(localStorage.getItem(bMK))||{}}catch(e){return{}}}
@@ -197,7 +194,7 @@ function bMp(D){bMpPing();const t=today(),dd=bGet(D),M=bMd(),md=(M.days||{})[D]|
 // ---------- Day ----------
 function bDay(D){const t=today(),lg=bLog(D),dd=bGet(D),h=bLogH();
  const rel=D===t?'Today':D===bAdd(t,-1)?'Yesterday':D===bAdd(t,1)?'Tomorrow':'';
- const hd=`<div class="b-hd"><div class="b-title">Daily Planner<small>Hey Murph · Day page</small></div><div class="b-date"><span>Date:</span> <b>${bLong(D)}</b>${rel?`<span class="b-rel" data-brel="${rel}">${rel}</span>`:''}${D!==t?'<button type="button" class="b-today" data-btoday="1">← Back to today</button>':''}${bEdAllBtn()}<br><span class="b-clock" data-bkclock="1">${bkTime()}</span>${bGotoCtrl()}${bDots(D)}</div></div>`;
+ const hd=`<div class="b-hd"><div class="b-title">Daily Planner<small>Hey Murph · Day page</small></div><div class="b-date"><span>Date:</span> <b>${bLong(D)}</b>${rel?`<span class="b-rel" data-brel="${rel}">${rel}</span>`:''}${D!==t?'<button type="button" class="b-today" data-btoday="1">← Back to today</button>':''}${bEdAllBtn()}<br><span class="b-clock" data-bkclock="1">${bkTime()}</span>${bGotoCtrl()}${bDots(D)}${(()=>{const l0=bLog(D),ty0=l0&&l0.type;return ty0?`<br><span class="b-hdt ${ty0}" data-bdtype="${ty0}">${esc((typeof dlName==='function'&&dlName(ty0))||ty0)}</span>`:''})()}</div></div>`;
  let ev='';
  if(lg&&(lg.type||lg.place||lg.plan))ev+=`<div class="b-ev"><time>${esc((lg.type&&typeof dlName==='function'&&dlName(lg.type))||'Note')}</time><span class="t">${esc([lg.place,lg.plan||lg.act].filter(Boolean).join(' · ')||'Day log')}</span></div>`;
  if(bIsEd('ev')){bList(dd.ev).forEach((x,k)=>{ev+=`<div class="b-ev${x.done?' dn':''}">${bCb(x.done,`data-bfree="ev" data-bi="${k}"`)}<time>${esc(x.tm||'•')}</time><textarea class="b-add" data-bfreet="ev" data-bi="${k}" maxlength="500" rows="1" enterkeyhint="done" aria-label="Event ${k+1}">${esc(x.t)}</textarea><button type="button" class="b-x" data-bfrex="ev" data-bi="${k}" aria-label="Clear">×</button></div>`});ev+=bAddLn('ev','+ add event, e.g. 10:00 Call NITC')}
@@ -228,14 +225,14 @@ const BKLC={out:'Out',local:'Loc',office:'Off',wo:'WO',hol:'Hol',leave:'Lv'};
 function bMonth(M){const[y,m]=M.split('-').map(Number),first=new Date(y,m-1,1),n=new Date(y,m,0).getDate(),lead=first.getDay(),t=today(),h=bLogH();
  let cells='SMTWTFS'.split('').map(x=>`<div class="dw">${x}</div>`).join('');for(let k=0;k<lead;k++)cells+='<div class="b-cd off"></div>';
  const cnt={out:0,local:0,office:0,wo:0,hol:0,leave:0};
- for(let d=1;d<=n;d++){const iso=`${M}-${String(d).padStart(2,'0')}`,lg=bLog(iso),dow=(lead+d-1)%7,ty=lg&&lg.type||(dow===0?'wo':'');if(lg&&lg.type&&iso<=t)cnt[lg.type]=(cnt[lg.type]||0)+1;
+ for(let d=1;d<=n;d++){const iso=`${M}-${String(d).padStart(2,'0')}`,lg=bLog(iso),dow=(lead+d-1)%7,ty=lg&&lg.type||(dow===0?'wo':'');if(lg&&lg.type)cnt[lg.type]=(cnt[lg.type]||0)+1;
   const ev=(bGet(iso).ev||[]),open=0;
   const lines=[lg&&lg.place,...ev.map(x=>x.t)].filter(Boolean);
   const vv=bVisits(iso),vl=vv.filter(v=>!(lg&&lg.place&&bNorm(lg.place)===bNorm(bVisCust(v.t).join(', ')))).flatMap(v=>bVisCust(v.t));
   cells+=`<button type="button" class="b-cd ${ty}${iso===t?' tdy':''}" data-bday="${iso}"${vv.length?` title="${esc(vv.map(v=>v.t).join(' · '))}"`:''}><b>${d}</b>${ty&&(lg||dow===0)?`<span class="mk">${BKLC[ty]||''}</span>`:''}${lines.slice(0,3).map(x=>`<i>${esc(x)}</i>`).join('')}${vl.slice(0,4-Math.min(3,lines.length)).map(x=>`<i class="mv">${esc(x)}</i>`).join('')}${vv.length?'<span class="mvd"></span>':''}${open?`<span class="nt${iso<t?' od':''}">${open}</span>`:''}</button>`}
  const rows=Math.ceil((lead+n)/7);for(let k=lead+n;k<rows*7;k++)cells+='<div class="b-cd off"></div>';
  const hd=`<div class="b-hd"><div class="b-title">Calendar<small>Hey Murph · month page · tap a day to open it</small></div><div class="b-date"><button type="button" class="b-mnav" data-bmm="-1" aria-label="Previous month">‹</button> <b>${bMon(M)}</b> <button type="button" class="b-mnav" data-bmm="1" aria-label="Next month">›</button>${M!==t.slice(0,7)?'<button type="button" class="b-today" data-bmnow="1">This month</button>':''}${bEdAllBtn()}</div></div>`;
- const lg='<div class="b-legend"><span style="--c:#ffb784">Out station</span><span style="--c:#bfe8c8">Local</span><span style="--c:#dfe5ff">Office</span><span style="--c:#fff3b8">WO</span><span style="--c:#ffd9a0">Holiday</span><span style="--c:#f7c6e0">Leave</span></div>';
+ const lg='<div class="b-legend"><span style="--c:#ffb784">Out station</span><span style="--c:#bfe8c8">Local</span><span style="--c:#dfe5ff">Office</span><span style="--c:#fff3b8">WO</span><span style="--c:#ffd9a0">Holiday</span><span style="--c:#e3d4fb">Leave</span></div>';
  const ov=`<div class="b-card sky g"><h3>Month overview <em>events and Day log</em></h3><div class="b-cal" style="grid-template-rows:18px repeat(${rows},1fr)">${cells}</div>${lg}</div>`;
  const o=cnt.out,places=h?Object.keys(h.log||{}).filter(d=>d.startsWith(M)&&!h.log[d].del&&h.log[d].type==='out'&&d<=t).sort().map(d=>`${+d.slice(8)}${h.log[d].place?' '+h.log[d].place:''}`):[];
  const meter=bCard('peach',`Out station days <em>benchmark ${BKOUT} · 10 is perfect</em>`,`<div class="b-meter"><u style="width:${Math.min(100,o*10)}%"></u><s style="left:80%"></s></div><div class="b-hb"><span style="font:700 20px Kalam">${o} of ${BKOUT}</span><span class="b-mut" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(places.join(' · ')||'none logged yet')}</span><span class="b-tag">${o>=BKOUT?'benchmark met':(BKOUT-o)+' to go'}</span></div><div class="b-mut">Local ${cnt.local} · Office ${cnt.office} · WO ${cnt.wo} · Holiday ${cnt.hol} · Leave ${cnt.leave}</div>`);
@@ -250,7 +247,7 @@ function bMonth(M){const[y,m]=M.split('-').map(Number),first=new Date(y,m-1,1),n
  const habits=bCard('mint','Habits <em>month view</em>',hm+'<div class="b-legend"><span style="--c:#ff9a3d">Out station</span><span style="--c:#7ccf8f">Local</span><span style="--c:#9fb4ff">Office</span><span style="--c:#ffe27a">WO</span><span style="--c:#2fa84f">Done</span></div>');
  const vm=[];for(let d=1;d<=n;d++){const iso=`${M}-${String(d).padStart(2,'0')}`;bVisits(iso).forEach(v=>vm.push([iso,v.t]))}
  const visc=vm.length?bCard('slate b-mk b-vlist','Visits <em>from intranet</em>',`<div class="b-vscroll">${vm.map(([d,x])=>`<div class="b-ev" data-bday="${d}"><time>${+d.slice(8)} ${new Date(d+'T12:00').toLocaleDateString('en-GB',{month:'short'})}</time><span class="t">${esc(x)}</span></div>`).join('')}</div>`,false):'';
- const R=meter+visc+goals+coming+habits;
+ const R=meter+visc+goals+coming; // v100i: the Habits month view card is removed from the Month page (habits data kept; the day-page Habits / Day log box stays)
  return{L,R,pv:bMon(bAddM(M,-1)).split(' ')[0],nx:bMon(bAddM(M,1)).split(' ')[0],fo:bMon(M)}}
 // ---------- Task types ----------
 function bTypePage(t,idx){const L=bOpen().filter(i=>['focus','todo'].includes(i.list)&&bTypeOf(i,t)).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(a.created-b.created));
@@ -387,7 +384,7 @@ const bNavSec=()=>['day','mp','month','jr','tk','cu'].includes(bs.sec);
 const bPageCount=()=>bs.sec==='tk'?BKTP.length:bs.sec==='cu'?bCuPages():bs.sec==='jr'?bJrCount():0;
 function bCanNav(dir){if(bs.sec==='day'||bs.sec==='mp'||bs.sec==='month')return true;if(bs.sec!=='tk'&&bs.sec!=='cu'&&bs.sec!=='jr')return false;const k=+bs.key||0;
  if(!bSpread()){const pn=2*k+(bs.side==='R'?1:0)+dir;return pn>=0&&pn<bPageCount()}const N=Math.ceil(bPageCount()/2);return k+dir>=0&&k+dir<N}
-const bDivI=s=>({day:0,month:0,mp:.5,jr:.7,tk:1,cu:2,ar:2.5,settings:3})[s]??1;
+const bDivI=s=>({day:0,month:0,mp:.5,jr:.7,tk:1,cu:2,settings:3})[s]??1;
 function bPageLab(side){const k=+bs.key||0,pn=2*k+(side==='R'?1:0);if(bs.sec==='tk'){const P=BKTP[pn];return P?P.n:''}if(bs.sec==='jr')return pn<bJrCount()?'Journal · p.'+(pn+1):'';if(bs.sec==='cu')return pn<bCuPages()?'Customer Universe · p.'+(pn+1):'';return''}
 // ---------- Settings ----------
 function bkSettings(){const sl=($('#syncLine')||{}).textContent||'Sync status unknown';
@@ -396,18 +393,17 @@ function bkSettings(){const sl=($('#syncLine')||{}).textContent||'Sync status un
  const hab=bCard('mint','Habits <em>rename here; tick them on the Day page</em>',(H.habits||[]).map((h,k)=>`<div class="b-ln"><span class="b-fn">${k+1}</span><input class="b-add" data-bkhab="${k}" value="${esc(h.name||'')}" maxlength="40" enterkeyhint="done">${h.dl?'<span class="b-tag navy">Day log</span>':''}</div>`).join(''));
  const tr=bCard('peach','Travel data',`<div class="b-mut">Day log types and customers for the month shown on the Calendar page.</div><div class="b-btns"><button type="button" class="b-btn" data-bkset="csv">Export month CSV</button></div>`);
  const L=hd+sync+hab+tr;
- const order=bCard('butter','How the book works',`<div class="b-mut">The book has three divisions: Calendar (day pages and the month), Tasks (Focus List, DC, PDC, Necessary and Quick Wins — ten open lines each; Overdue, Thankless, Delivery and Payment are kept read-only in Archive) and Customer Universe. Every page stands alone: only tick boxes and text boxes, nothing linked, except that Events show the Day log and Notes for tomorrow appear on the next day as From yesterday. Lift the folded corner (or swipe, or press ← →) to turn the page; on the phone each page is one screen, and day pages have a second half below (swipe up at the bottom). The Murph page is the bridge between you and Murph: write for Murph’s attention on the left (your writing is blue); Murph’s notes and the lines carried over from earlier days are on the right (black) — tick or clear them there. Boxes open in a reading view; tap ✎ on a box (or Edit on the page) to write, then ✓ Done.</div>`);
- const how=bCard('lav','Bookmarks for the rest',`<div class="b-mut">Calendar, Month, the Murph page, Journal (every day's timestamped entries), each Tasks page, Customer Universe, Archive (the removed Calls, Notes, Notes for tomorrow and Pending) and Settings open from the 🔖 bookmark ribbon (or the B key on a computer). Each of those pages has a “← Back to today” button to return to today’s Day page. The ↻ Refresh button (with the version next to it) syncs from Dropbox and, if a newer app is waiting, updates and reloads in one tap. Open a date from the Calendar, the small month, or Go to date, and you land on that day in the flow.</div>`);
+ const order=bCard('butter','How the book works',`<div class="b-mut">The book has three divisions: Calendar (day pages and the month), Tasks (Focus List, DC, PDC and Necessary — ten open lines each; Quick Wins, Overdue, Thankless, Delivery and Payment are hidden, their data kept) and Customer Universe. Every page stands alone: only tick boxes and text boxes, nothing linked, except that Events show the Day log and Notes for tomorrow appear on the next day as From yesterday. Lift the folded corner (or swipe, or press ← →) to turn the page; on the phone each page is one screen, and day pages have a second half below (swipe up at the bottom). The Murph page is the bridge between you and Murph: write for Murph’s attention on the left (your writing is blue); Murph’s notes and the lines carried over from earlier days are on the right (black) — tick or clear them there. Boxes open in a reading view; tap ✎ on a box (or Edit on the page) to write, then ✓ Done.</div>`);
+ const how=bCard('lav','Bookmarks for the rest',`<div class="b-mut">Calendar, Month, the Murph page, Journal (every day's timestamped entries), each Tasks page, Customer Universe and Settings open from the 🔖 bookmark ribbon (or the B key on a computer). Each of those pages has a “← Back to today” button to return to today’s Day page. The ↻ Refresh button (with the version next to it) syncs from Dropbox and, if a newer app is waiting, updates and reloads in one tap. Open a date from the Calendar, the small month, or Go to date, and you land on that day in the flow.</div>`);
  return{L,R:order+how}}
 // ---------- linear frame ----------
 function bSpreadOf(){const s=bs;
  if(s.sec==='day')return bDay(s.key);if(s.sec==='mp')return bMp(s.key);if(s.sec==='month')return bMonth(s.key);if(s.sec==='settings')return bkSettings();
- if(s.sec==='ar')return bArchive();
  if(s.sec==='jr'){s.key=Math.max(0,Math.min(Math.ceil(bJrCount()/2)-1,+s.key||0));return bJrSpread(s.key)}
  if(s.sec==='cu'){s.key=Math.max(0,Math.min(bCuSpreads()-1,+s.key||0));return bCuSpread(s.key)}
  if(s.sec!=='tk'){const m={del:7,pay:8}[s.sec];s.sec='tk';s.key=m!=null?Math.floor(m/2):0;s.side=m!=null&&m%2?'R':'L'}
  s.key=Math.max(0,Math.min(BKTN-1,+s.key||0));return bTkSpread(s.key)}
-function bLabel(n){if(!n)return'';if(n.sec==='day')return n.key===today()?'Today':bShort(n.key);if(n.sec==='mp')return'Murph page';if(n.sec==='jr')return'Journal';if(n.sec==='ar')return'Archive';if(n.sec==='month')return'Calendar';if(n.sec==='tk')return'Tasks';if(n.sec==='cu')return'Customer Universe';return n.sec==='settings'?'Settings':''}
+function bLabel(n){if(!n)return'';if(n.sec==='day')return n.key===today()?'Today':bShort(n.key);if(n.sec==='mp')return'Murph page';if(n.sec==='jr')return'Journal';if(n.sec==='month')return'Calendar';if(n.sec==='tk')return'Tasks';if(n.sec==='cu')return'Customer Universe';return n.sec==='settings'?'Settings':''}
 function bDayLab(D){const t=today();if(D===t)return'Today';if(D===bAdd(t,-1))return'Yesterday';if(D===bAdd(t,1))return'Tomorrow';return bShort(D)}
 function bFeet(ph){const todayB='<span class="b-pgn b-back" data-btoday="1">← Back to today</span>';
  const pgn=(attr,lab,off)=>`<span class="b-pgn${off?' off':''}" ${attr}>${lab}</span>`;
@@ -426,7 +422,7 @@ function bFeet(ph){const todayB='<span class="b-pgn b-back" data-btoday="1">← 
         R:`<div class="b-ft"><span class="b-pgn off"></span>${fo(lab)}${todayB}</div>`}}
 let bkRib=false;
 function bTabs(ph){const act=bs.sec==='tk'?'tk'+(2*(+bs.key||0)+(ph&&bs.side==='R'?1:0)):bs.sec;
- const R=[['day','Calendar','Cal','#ffb3a6','dv'],['month','Month','Month','#a9d4f5',''],['mp','Murph page','Murph','#c8b6ff','dv'],['jr','Journal','Jrnl','#bfe6f2',''],...BKTP.map((P,i)=>['tk'+i,P.n.replace('Preventive Damage Control','PDC').replace('Damage Control','DC'),P.k,P.tc,i===0?'dv':'']),['cu','Customer Universe','Cust','#7fd3c4','dv'],['ar','Archive','Arch','#d9d9d9',''],['settings','Settings','⚙','#1e2a5a','']];
+ const R=[['day','Calendar','Cal','#ffb3a6','dv'],['month','Month','Month','#a9d4f5',''],['mp','Murph page','Murph','#c8b6ff','dv'],['jr','Journal','Jrnl','#bfe6f2',''],...BKTP.map((P,i)=>['tk'+i,P.n.replace('Preventive Damage Control','PDC').replace('Damage Control','DC'),P.k,P.tc,i===0?'dv':'']),['cu','Customer Universe','Cust','#7fd3c4','dv'],['settings','Settings','⚙','#1e2a5a','']];
  const ver=typeof APPV!=='undefined'?APPV:'';
  return`<button type="button" class="b-ref" data-bkref="1" title="Refresh: sync from Dropbox, and update the app if a new version is waiting">↻ <span class="b-ref-lab">Refresh</span> <small>${esc(ver)}</small></button>
  <button type="button" class="b-rib${bkRib?' on':''}" data-bkrib="1" aria-label="Bookmarks" title="Bookmarks">🔖</button>
@@ -439,7 +435,8 @@ function renderBook(force){const el=$('#book');if(!el)return;el.hidden=false;
  const ae=document.activeElement;if(!force&&ae&&el.contains(ae)&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)){bPend=true;return}bPend=false;
  const ph=!bSpread(),S=bSpreadOf();if(!ph)bs.side='L';
  const jt=$('#bJText'),keepJ=jt&&jt.value;
- const rings=Array.from({length:26},(_,k)=>`<i style="top:${24+k*40}px"></i>`).join(''),holes=Array.from({length:24},(_,k)=>`<i style="top:${26+k*56}px"></i>`).join('');
+ const ringSvg=(w,h,d)=>`<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><defs><linearGradient id="rg${w}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#07080a"/><stop offset=".22" stop-color="#4b4f58"/><stop offset=".45" stop-color="#141519"/><stop offset=".62" stop-color="#6a6f7a"/><stop offset=".8" stop-color="#1b1c21"/><stop offset="1" stop-color="#050506"/></linearGradient><radialGradient id="hg" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#555963"/><stop offset=".5" stop-color="#16171b"/><stop offset="1" stop-color="#030304"/></radialGradient></defs><path d="${d}" fill="none" stroke="url(#rg${w})" stroke-width="4.2" stroke-linecap="round"/>`;
+ const rings=Array.from({length:26},(_,k)=>`<i style="top:${20+k*40}px">${ringSvg(76,34,'M12 31 C12 8 64 8 64 31')}</svg><b class="hl"></b><b class="hr"></b></i>`).join(''),holes=Array.from({length:24},(_,k)=>`<i style="top:${24+k*56}px">${ringSvg(22,30,'M0 5 C15 5 17 25 3 25')}</svg><b class="hh"></b></i>`).join(''); // v100i: metallic black rings; each ring arcs from a punched hole on the left page into the matching hole on the right page
  const ft=bFeet(ph),goto=(bs.sec==='day'||bs.sec==='mp')?'':`<div class="b-goto-in">${bGotoCtrl()}</div>`;
  el.className=(ph?(bs.side==='R'?'b-phone b-up':'b-phone'):'b-spread')+(bkRib?' b-bm':'');
  el.innerHTML=`<div class="b-book"><div class="b-pg b-L"><div class="b-in">${S.L}</div>${ft.L}${goto}${bFolds(ph,'L')}</div><div class="b-spine">${rings}</div><div class="b-pg b-R"><div class="b-in">${S.R}</div>${ft.R}${goto}${bFolds(ph,'R')}</div><div class="b-holes">${holes}</div></div>${bTabs(ph)}`;
@@ -618,11 +615,12 @@ bk.addEventListener('click',e=>{const q=s=>e.target.closest(s),D=bKeyOf(e.target
  if(b=q('[data-byt]')){const k=+b.dataset.byt,D=bs.key,n=bYestLines(D).length;bPut(D,x=>{const a=Array.from({length:n},(_,i)=>!!(Array.isArray(x.yt)?(x.yt[i]&&typeof x.yt[i]==='object'?x.yt[i].done:x.yt[i]):0));a[k]=!a[k];x.yt=a});return bRedraw()}
  if(b=q('[data-bside]'))return bSlide(+b.dataset.bside);
  if(b=q('[data-bcold]')){const d=+b.dataset.bcold,k=bs.key+d,N=bColdN();if(k<0||k>=N)return;return bTurn(d,()=>{bs={sec:'cold',key:k,side:'L'}})}
- if(b=q('[data-btab]')){const k=b.dataset.btab;if(k==='day')return bGo('day',today());if(k==='month')return bGo('month',today().slice(0,7));if(k==='mp')return bGo('mp',today());if(k==='jr')return bGo('jr',0);if(k==='ar')return bGo('ar',0);if(k==='cu')return bGo('cu',0);if(k==='settings')return bGo('settings',0);if(k.startsWith('tk')){const pn=+k.slice(2);return bGo('tk',Math.floor(pn/2),bSpread()?'L':(pn%2?'R':'L'))}return}
+ if(b=q('[data-btab]')){const k=b.dataset.btab;if(k==='day')return bGo('day',today());if(k==='month')return bGo('month',today().slice(0,7));if(k==='mp')return bGo('mp',today());if(k==='jr')return bGo('jr',0);if(k==='cu')return bGo('cu',0);if(k==='settings')return bGo('settings',0);if(k.startsWith('tk')){const pn=+k.slice(2);return bGo('tk',Math.floor(pn/2),bSpread()?'L':(pn%2?'R':'L'))}return}
  if(b=q('[data-btk]')){const id=b.dataset.btk,k=+b.dataset.bi;bTkPut(id,k,{done:!bTkBoxes(id)[k].done});return bRedraw()}
  if(b=q('[data-bcu]')){const V=window.HMVault;if(V&&V.open)V.open(b.dataset.bcu);return}
  if(b=q('[data-bcupg]')){const pn=+b.dataset.bcupg;return bGo('cu',Math.floor(pn/2),bSpread()?'L':(pn%2?'R':'L'))}
  if(b=q('[data-bcuact]')){const V=window.HMVault||{},a=b.dataset.bcuact;if(a==='connect'&&V.connect)V.connect();else if(a==='refresh'&&V.refresh){toast('Refreshing the customer list…');Promise.resolve(V.refresh()).then(bRedraw)}else if(a==='home'&&V.home)V.home();else bkGoCust();return}
+ if(!b&&e.target.closest('.b-ilist label')){const lb=e.target.closest('.b-ilist label'),ci=lb.querySelector('input[data-binb]');if(ci){bInboxTick(ci.dataset.binb);return bRedraw()}}
  if(b=q('[data-binb]')){bInboxTick(b.dataset.binb);return bRedraw()}
  if(b=q('[data-bmx]')){const id=b.dataset.bmx,D=bs.key;bPut(D,x=>{x.mx=Object.assign({},x.mx);const c=x.mx[id]||{};x.mx[id]=c.done?{ts:Date.now()}:{done:1,ts:Date.now()}});return bRedraw()}
  if(b=q('[data-bmxc]')){const id=b.dataset.bmxc,D=bs.key;bPut(D,x=>{x.mx=Object.assign({},x.mx);x.mx[id]={clr:1,ts:Date.now()}});return bRedraw()}
