@@ -114,7 +114,8 @@ function bJournalBody(D,dd){const ed=bIsEd('jnl');let h='';
  return h}
 // Inbox: backlog = unticked lines on earlier day pages (same sources as the Murph page carry-over). Journal entries and visits are never in it.
 const BINB=[['tdy',"Today's tasks"],['pri','Top 3'],['calls','Calls and emails'],['pend','Pending']];
-function bBacklog(D){const all=bD(),days=Object.keys(all).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&k<=D).sort(),lo=bAdd(D,-30),open=[],doneAt={},mine=new Set();
+function bBacklog(D){if(D!==today())return []; // v100j: backlogs are fetched only for today, never for past or future day pages
+ const all=bD(),days=Object.keys(all).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&k<=D).sort(),lo=bAdd(D,-30),open=[],doneAt={},mine=new Set();
  const dn=(t,dt)=>{const n=bNorm(t);if(n&&dt>(doneAt[n]||''))doneAt[n]=dt};
  (bMd().done||[]).forEach(m=>dn(m.t,m.date));
  for(const k of days){const v=all[k]||{};
@@ -188,8 +189,8 @@ function bMp(D){bMpPing();const t=today(),dd=bGet(D),M=bMd(),md=(M.days||{})[D]|
  const car=(md.carried||[]).filter(c=>bMpShow(c)&&!(mx[c.id]&&mx[c.id].clr)),open=car.filter(c=>!(mx[c.id]&&mx[c.id].done)).length;
  const cl=car.map(c=>{const dn=!!(mx[c.id]&&mx[c.id].done);return`<div class="b-ln${dn?' dn':''}">${bCb(dn,`data-bmx="${esc(c.id)}"`)}<span class="t">${bReadTxt(c.t)}<small class="b-msrc">from ${esc(c.src?bShort(c.src):'earlier')}${c.sec?' · '+esc(c.sec):''}</small></span><button type="button" class="b-mxc" data-bmxc="${esc(c.id)}" aria-label="Clear" title="Clear from this list">×</button></div>`}).join('');
  const R=bCard('slate b-mk','Murph → Kannan <em>notes for your attention</em>',nl||`<div class="b-empty">Nothing from Murph for this day.</div>`,false,'')
-  +bCard('slate b-mk',`Carried over from earlier days${open?` <em>${open} open</em>`:''}`,cl||`<div class="b-empty">Nothing carried over — earlier days are all ticked.</div>`,false,'')
-  +`<div class="b-mut b-mnote">Murph checks earlier days for lines that were written but never ticked, and lists them here so nothing goes unattended. Tick a line when it is done, or × to clear it — it stays in its own day and page. Your writing is blue; Murph’s is black.</div>`;
+  // v100j: the "Carried over from earlier days" box and its note are removed from the Murph page (md.carried and mx data kept hidden); backlogs surface only in today's Inbox
+  +`<div class="b-mut b-mnote">Your writing is blue; Murph’s is black.</div>`;
  return{L,R,pv:bShort(bAdd(D,-1)),nx:bShort(bAdd(D,1)),fo:bShort(D)}}
 // ---------- Day ----------
 function bDay(D){const t=today(),lg=bLog(D),dd=bGet(D),h=bLogH();
@@ -218,7 +219,7 @@ function bDay(D){const t=today(),lg=bLog(D),dd=bGet(D),h=bLogH();
  const habits=bCard('mint','Habits / Day log',hb,false,'habits');
  
  const journal=bCard('ice b-jcard','Journal <em>plain text · timestamped</em>',bJournalBody(D,dd),false,'jnl');
- const R=`<div class="b-row" style="flex:none">${bkMini(D)}${bInbox(D)}</div>`+habits+journal;
+ const R=`<div class="b-row" style="flex:none">${bkMini(D)}${D===today()?bInbox(D):''}</div>`+habits+journal;
  return{L,R,pv:bShort(bAdd(D,-1)),nx:bShort(bAdd(D,1)),fo:bShort(D)}}
 // ---------- Month ----------
 const BKLC={out:'Out',local:'Loc',office:'Off',wo:'WO',hol:'Hol',leave:'Lv'};
@@ -245,13 +246,13 @@ function bMonth(M){const[y,m]=M.split('-').map(Number),first=new Date(y,m-1,1),n
  const goals=bCard('salmon','Month goals / key items',bFreeView('goals','goals',mg.goals,'+ add a goal for '+bMon(M)),false,'goals');
  const up=[];for(let d=1;d<=n;d++){const iso=`${M}-${String(d).padStart(2,'0')}`;(bGet(iso).ev||[]).forEach(x=>{if(x.t)up.push([iso,(x.tm?x.tm+' ':'')+x.t])})}
  up.sort((a,b)=>a[0].localeCompare(b[0]));const upc=up.filter(x=>x[0]>=(M===t.slice(0,7)?t:M+'-01'));
- const coming=bCard('lav','Coming up',upc.map(([d,x])=>`<div class="b-ev" data-bday="${d}"><time>${+d.slice(8)} ${new Date(d+'T12:00').toLocaleDateString('en-GB',{month:'short'})}</time><span class="t">${esc(x)}</span></div>`).join('')||'<div class="b-empty">Nothing dated yet.</div>',true);
+ const coming=bCard('lav','Notes',upc.map(([d,x])=>`<div class="b-ev" data-bday="${d}"><time>${+d.slice(8)} ${new Date(d+'T12:00').toLocaleDateString('en-GB',{month:'short'})}</time><span class="t">${esc(x)}</span></div>`).join('')||'<div class="b-empty">Nothing dated yet.</div>',true);
  let hm=`<div class="b-mdl">${Array.from({length:n},(_,k)=>`<span>${k+1}</span>`).join('')}</div>`;
  (H.habits||[]).forEach(x=>{hm+=`<div class="b-hname">${esc(x.dl?'Day log':(x.name||'Habit'))}</div><div class="b-mdots" style="grid-template-columns:repeat(${n},1fr)">${Array.from({length:n},(_,k)=>{const iso=`${M}-${String(k+1).padStart(2,'0')}`;let c='';if(x.dl){const e=(x.log||{})[iso];c=e&&!e.del&&e.type?e.type:''}else c=(x.days||{})[iso]?'on':'';return`<span class="${c}${iso>t?' fut':''}" title="${iso}"></span>`}).join('')}</div>`});
  const habits=bCard('mint','Habits <em>month view</em>',hm+'<div class="b-legend"><span style="--c:#ff9a3d">Out station</span><span style="--c:#7ccf8f">Local</span><span style="--c:#9fb4ff">Office</span><span style="--c:#ffe27a">WO</span><span style="--c:#2fa84f">Done</span></div>');
  const vm=[];for(let d=1;d<=n;d++){const iso=`${M}-${String(d).padStart(2,'0')}`;bVisits(iso).forEach(v=>vm.push([iso,v.t]))}
  const visc=vm.length?bCard('slate b-mk b-vlist','Visits <em>from intranet</em>',`<div class="b-vscroll">${vm.map(([d,x])=>`<div class="b-ev" data-bday="${d}"><time>${+d.slice(8)} ${new Date(d+'T12:00').toLocaleDateString('en-GB',{month:'short'})}</time><span class="t">${esc(x)}</span></div>`).join('')}</div>`,false):'';
- const R=meter+visc+goals+coming; // v100i: the Habits month view card is removed from the Month page (habits data kept; the day-page Habits / Day log box stays)
+ const R=meter+visc+coming; // v100j: the Month goals / key items box is removed too (its data mg.goals kept hidden) // v100i: the Habits month view card is removed from the Month page (habits data kept; the day-page Habits / Day log box stays)
  return{L,R,pv:bMon(bAddM(M,-1)).split(' ')[0],nx:bMon(bAddM(M,1)).split(' ')[0],fo:bMon(M)}}
 // ---------- Task types ----------
 function bTypePage(t,idx){const L=bOpen().filter(i=>['focus','todo'].includes(i.list)&&bTypeOf(i,t)).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(a.created-b.created));
