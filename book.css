@@ -466,3 +466,5 @@ textarea.b-add{resize:none;overflow:hidden;min-height:23px;display:block;width:1
 .b-ilist input.b-ick:checked{background:#1e2a5a;border-color:#1e2a5a}
 .b-ilist input.b-ick:checked:after{content:"";position:absolute;left:4px;top:1px;width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .b-ilist li{position:relative}
+/* v100i: keep page content clear of the phone half-rings on the binding edge */
+#book.b-phone .b-L > .b-in,#book.b-phone .b-R > .b-in{padding-left:32px}
