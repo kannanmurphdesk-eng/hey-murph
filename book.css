@@ -498,3 +498,22 @@ textarea.b-add{resize:none;overflow:hidden;min-height:23px;display:block;width:1
 #book.b-phone .b-inbox .b-ilist label{padding:1px 2px!important}
 .b-inbox .b-ilist li{padding:0!important;margin:0!important;border:0!important;background:transparent!important;display:block!important;backdrop-filter:none!important}.b-inbox .b-ilist li:hover{border:0!important}
 .b-inbox .b-ilist label{margin:0!important}
+
+/* v100k: edit-view openers (tap to open the editor; saved only on Save) */
+button.b-eo{flex:1;min-width:0;display:block;width:100%;text-align:left;border:0;border-bottom:1px dashed rgba(120,60,60,.35);background:transparent;font:400 17px/23px Kalam,cursive;color:var(--ink);padding:2px 0;cursor:pointer;white-space:pre-wrap;overflow-wrap:anywhere}
+button.b-eo.b-eo-ph{color:rgba(140,90,90,.55)}
+button.b-eo.b-eo-multi{min-height:46px}
+button.b-eo-cold .b-read{display:block;padding-top:0;font-size:16px}
+.b-ln.dn button.b-eo,.b-ev.dn button.b-eo{text-decoration:line-through;text-decoration-color:rgba(28,122,52,.7);opacity:.75}
+.b-jle button.b-eo{flex:1;min-width:0}
+.b-eo-rd{cursor:pointer}
+.b-card.b-kb button.b-eo,.b-card.b-kb .b-eo-rd{color:#1d4ed8}
+#book.b-phone button.b-eo{font-size:16.5px}
+dialog.b-eddlg{width:min(94vw,520px)}
+dialog.b-eddlg .b-edh{font:700 18px/1.3 var(--ui);margin-bottom:8px}
+dialog.b-eddlg .b-edl{display:flex;flex-direction:column;gap:4px;margin:6px 0;font:600 13px var(--ui);opacity:.95}
+dialog.b-eddlg textarea,dialog.b-eddlg input,dialog.b-eddlg select{width:100%;box-sizing:border-box;font:400 17px/1.45 Kalam,cursive;padding:8px 10px;border-radius:10px;border:1px solid rgba(120,140,220,.45);background:rgba(255,255,255,.06);color:inherit}
+dialog.b-eddlg textarea{resize:vertical;min-height:90px}
+dialog.b-eddlg .b-edn{font:400 12px var(--ui);opacity:.7;margin:6px 0}
+dialog.b-eddlg .b-edb{display:flex;justify-content:flex-end;gap:10px;margin-top:8px}
+dialog.b-eddlg .b-edb button{padding:9px 18px;border-radius:10px;font:600 15px var(--ui)}

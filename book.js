@@ -36,16 +36,7 @@ const bIsEd=id=>!!(bkEdAll||(id&&bkEd[id]));
 const bEdBtn=id=>{if(!id)return'';const ed=bIsEd(id);return`<button type="button" class="b-ed${ed?' on':''}" data-bed="${id}" aria-label="${ed?'Done':'Edit'}">${ed?'✓ Done':'✎'}</button>`};
 const bEdAllBtn=()=>`<button type="button" class="b-ed-all${bkEdAll?' on':''}" data-bedall="1">${bkEdAll?'✓ Done':'✎ Edit'}</button>`;
 function bClearEd(){bkEd=Object.create(null);bkEdAll=false}
-function bFlushEd(){clearTimeout(bNoteT);
- document.querySelectorAll('#book [data-bnote]').forEach(n=>{const f=n.dataset.bnote,v=n.value,D=bKeyOf(n);if((bGet(D)[f]||'')!==v)bPut(D,x=>{x[f]=v})});
- document.querySelectorAll('#book [data-bprit]').forEach(p=>{const k=+p.dataset.bprit,v=p.value,D=bs.key;if(((bPri(D)[k]||{}).t||'')!==v)bPriPut(D,k,{t:v})});
- document.querySelectorAll('#book [data-bfreet]').forEach(bFlushFree);
- document.querySelectorAll('#book [data-bjlt]').forEach(bFlushJl);
- document.querySelectorAll('#book [data-badd="jl"]').forEach(a=>{const v=a.value.trim();if(v){a.value='';bJlAdd(bKeyOf(a),v)}});
- document.querySelectorAll('#book [data-btkt]').forEach(bFlushTk);
- document.querySelectorAll('#book [data-bcust]').forEach(c=>{const v=c.value.trim(),cur=bLog(bs.key);if((cur&&cur.place||'')!==v)bSetLog(+c.dataset.bcust,{place:v})});
- document.querySelectorAll('#book [data-bplan]').forEach(pl=>{const v=pl.value.trim(),cur=bLog(bs.key);if((cur&&cur.plan||'')!==v)bSetLog(+pl.dataset.bplan,{plan:v})});
- bFlushCold();bFlushPO()}
+function bFlushEd(){clearTimeout(bNoteT)} // v100k: inline text is no longer auto-saved, so leaving edit mode / turning a page saves nothing
 function bGrow(ta){if(!ta)return;const min=ta.classList.contains('b-ruled')?80:24;ta.style.height='auto';ta.style.height=Math.max(min,ta.scrollHeight)+'px'}
 const bTmrLines=s=>String(s||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
 const bYestLines=D=>bTmrLines((bGet(bAdd(D,-1)).tmr)||'');
@@ -159,7 +150,7 @@ function bJrPages(){const ph=!bSpread(),cap=ph?26:27,per=ph?28:58,{rows,n}=bJrRo
 const bJrCount=()=>Math.max(1,bJrPages().pages.length);
 function bJrPage(p){const{pages,n}=bJrPages(),N=Math.max(1,pages.length);if(p>=N)return bEndPage('End of the Journal');const pg=pages[p]||[];
  const hd=`<div class="b-hd"><div class="b-title">Journal<small>Hey Murph · all days · newest first · page ${p+1} of ${N}</small></div><div class="b-date"><span>Entries:</span> <b>${n}</b></div></div>`;
- const body=pg.length?pg.map(r=>r.h?`<button type="button" class="b-jgd" data-bday="${r.h}">${esc(bLong(r.h))}${r.cont?' <em>(continued)</em>':''}</button>`:`<div class="b-jle">${r.e.leg?'<time class="nb"></time>':`<time>${esc(bJTm(r.e.at))}</time>`}<span class="t">${bReadTxt(r.e.t)}</span>${r.e.ed?`<small class="b-jed">edited ${esc(bJTm(r.e.ed))}</small>`:''}</div>`).join(''):'<div class="b-empty">No journal entries yet. Write them in the Journal box on a day page.</div>';
+ const body=pg.length?pg.map(r=>r.h?`<button type="button" class="b-jgd" data-bday="${r.h}">${esc(bLong(r.h))}${r.cont?' <em>(continued)</em>':''}</button>`:`<div class="b-jle"${r.e.leg?'':` data-bjl="${esc(r.e.id)}" data-bjld="${r.D}"`}>${r.e.leg?'<time class="nb"></time>':`<time>${esc(bJTm(r.e.at))}</time>`}<span class="t">${bReadTxt(r.e.t)}</span>${r.e.ed?`<small class="b-jed">edited ${esc(bJTm(r.e.ed))}</small>`:''}</div>`).join(''):'<div class="b-empty">No journal entries yet. Write them in the Journal box on a day page.</div>';
  return hd+bCard('ice b-jr g','Journal <em>plain text · timestamped</em>',body,false,'')}
 function bJrSpread(j){return{L:bJrPage(2*j),R:bJrPage(2*j+1),fo:'Journal'}}
 // v100i: the Archive page is removed from the book (nothing archived is shown anywhere); the old data stays untouched in the file.
@@ -437,7 +428,7 @@ function bFolds(ph,side){if(!bNavSec())return'<span class="b-curl"></span>';
  const next=bCanNav(1)?`<button type="button" class="b-fold b-fold-n" data-bfold="1" aria-label="Next page" title="Next page"><i></i></button>`:'';
  return ph?prev+next:(side==='L'?prev:next)}
 function renderBook(force){const el=$('#book');if(!el)return;el.hidden=false;
- const ae=document.activeElement;if(!force&&ae&&el.contains(ae)&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)){bPend=true;return}bPend=false;
+ const ae=document.activeElement;if(ae&&el.contains(ae)&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)){bPend=true;return}bPend=false; // v100k: never redraw (even forced, e.g. after a sync) while a book field has focus
  const ph=!bSpread(),S=bSpreadOf();if(!ph)bs.side='L';
  const jt=$('#bJText'),keepJ=jt&&jt.value;
  const ringSvg=(w,h,d)=>`<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><defs><linearGradient id="rg${w}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#07080a"/><stop offset=".22" stop-color="#4b4f58"/><stop offset=".45" stop-color="#141519"/><stop offset=".62" stop-color="#6a6f7a"/><stop offset=".8" stop-color="#1b1c21"/><stop offset="1" stop-color="#050506"/></linearGradient><radialGradient id="hg" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#555963"/><stop offset=".5" stop-color="#16171b"/><stop offset="1" stop-color="#030304"/></radialGradient></defs><path d="${d}" fill="none" stroke="url(#rg${w})" stroke-width="4.2" stroke-linecap="round"/>`;
@@ -447,7 +438,7 @@ function renderBook(force){const el=$('#book');if(!el)return;el.hidden=false;
  el.innerHTML=`<div class="b-book"><div class="b-pg b-L"><div class="b-in">${S.L}</div>${ft.L}${goto}${bFolds(ph,'L')}</div><div class="b-spine">${rings}</div><div class="b-pg b-R"><div class="b-in">${S.R}</div>${ft.R}${goto}${bFolds(ph,'R')}</div><div class="b-holes">${holes}</div></div>${bTabs(ph)}`;
  if(keepJ&&$('#bJText'))$('#bJText').value=keepJ;
  bPenApply();
- el.querySelectorAll('textarea.b-ruled, textarea.b-add').forEach(bGrow)}
+ bSwapEditors(el)}
 // ---------- smooth page turn (Web Animations, transforms only) ----------
 const BKDUR=700,BKEASE='cubic-bezier(.3,.08,.18,1)',BKP='perspective(2600px) ';
 let bkBusy=false;
@@ -611,6 +602,7 @@ bk.addEventListener('pointerdown',e=>{const n=bPenPick(e.target);if(n!==bkPen){b
 document.addEventListener('pointerdown',e=>{if(bkPen&&!e.target.closest('#book')){bkPen=null;bPenApply()}},true);
 bk.addEventListener('click',e=>{const q=s=>e.target.closest(s),D=bKeyOf(e.target);let b;
  if(b=q('[data-bkref]')){bkRefresh();return}
+ if(b=q('[data-beo]')){e.stopPropagation();return bEdOpen(JSON.parse(b.dataset.beo))}
  if(b=q('[data-bkrib]')){bkRib=!bkRib;return bRedraw()}
  if(b=q('[data-bed]')){e.stopPropagation();bFlushEd();const id=b.dataset.bed;bkEd[id]=!bkEd[id];return bRedraw()}
  if(b=q('[data-bedall]')){e.stopPropagation();bFlushEd();bkEdAll=!bkEdAll;if(!bkEdAll)bkEd=Object.create(null);return bRedraw()}
@@ -660,10 +652,7 @@ function bSetLog(k,ch){const h=H.habits[k];if(!h)return;const D=bs.key,now=Date.
  H.updatedAt=now;hsave();bRedraw()}
 bk.addEventListener('change',e=>{const g=e.target.closest('[data-bgoto]');if(g){if(g.value){const v=g.value;g.blur();bGo(bs.sec==='mp'?'mp':'day',v)}return}
  const s=e.target.closest('[data-bdlm]');if(s){bSetLog(+s.dataset.bdlm,{type:s.value});return}
- const idr=e.target.closest('[data-bkid]');if(idr&&typeof idSlots==='function'){const k=+idr.dataset.bkid,sl=idSlots(),row=idr.closest('.b-id');sl[k]={date:row.querySelector('.b-iddate').value,text:row.querySelector('.b-idtext').value.trim()};idSave(sl);return}
- const hb=e.target.closest('[data-bkhab]');if(hb){const h=H.habits[+hb.dataset.bkhab],v=hb.value.trim();if(h&&v&&v!==h.name){h.name=v;H.updatedAt=Date.now();hsave();toast('Habit renamed')}return}
- const c=e.target.closest('[data-bcust]');if(c){const v=c.value.trim(),cur=bLog(bs.key);if((cur&&cur.place||'')!==v){c.blur();bSetLog(+c.dataset.bcust,{place:v})}return}
- const pl=e.target.closest('[data-bplan]');if(pl){const v=pl.value.trim(),cur=bLog(bs.key);if((cur&&cur.plan||'')!==v){pl.blur();bSetLog(+pl.dataset.bplan,{plan:v})}}});
+});
 bk.addEventListener('keydown',e=>{if(e.key!=='Enter')return;if(e.shiftKey&&e.target.closest&&e.target.closest('[data-badd="jl"],[data-bjlt]'))return;const a=e.target.closest('[data-badd]'),c=e.target.closest('[data-bcust],[data-bplan],[data-bkid],[data-bkhab],[data-bprit],[data-bfreet],[data-btkt]');if(c){e.preventDefault();c.blur();return}if(!a)return;e.preventDefault();
  const v=a.value.trim(),D=bKeyOf(a),kind=a.dataset.badd;if(!v)return;a.value='';a.blur();
  if(kind==='task'||kind==='tdy')bPut(D,x=>{(x.tdy=x.tdy||[]).push({t:v,done:false})});
@@ -681,18 +670,8 @@ bk.addEventListener('keydown',e=>{if(e.key!=='Enter')return;if(e.shiftKey&&e.tar
  bRedraw()});
 let bNoteT=null;
 function bFlushFree(el){if(!el)return;const D=bKeyOf(el),key=el.dataset.bfreet,k=+el.dataset.bi,v=el.value;const cur=(bList(bGet(D)[key])[k]||{}).t||'';if(cur!==v)bListPut(D,key,k,{t:v})}
-bk.addEventListener('input',e=>{if(e.target.matches&&e.target.matches('textarea.b-ruled,textarea.b-add'))bGrow(e.target);const ct=e.target.closest('[data-bcoldt],[data-bcoldn]');if(ct){clearTimeout(bNoteT);bNoteT=setTimeout(bFlushCold,700)}const po=e.target.closest('[data-bpot],[data-bpoc],[data-bpom],[data-bpos],[data-bpod]');if(po){clearTimeout(bNoteT);bNoteT=setTimeout(bFlushPO,700)}const tk=e.target.closest('[data-btkt]');if(tk){clearTimeout(bNoteT);const el=tk;bNoteT=setTimeout(()=>bFlushTk(el),700);return}const n=e.target.closest('[data-bnote]');if(n){const f=n.dataset.bnote,v=n.value,D=bKeyOf(n);clearTimeout(bNoteT);bNoteT=setTimeout(()=>bPut(D,x=>{x[f]=v}),700);return}
- const p=e.target.closest('[data-bprit]');if(p){const k=+p.dataset.bprit,v=p.value,D=bs.key;clearTimeout(bNoteT);bNoteT=setTimeout(()=>bPriPut(D,k,{t:v}),700);return}
- const jt=e.target.closest('[data-bjlt]');if(jt){clearTimeout(bNoteT);bNoteT=setTimeout(()=>bFlushJl(jt),900);return}
- const f=e.target.closest('[data-bfreet]');if(!f)return;clearTimeout(bNoteT);const el=f;bNoteT=setTimeout(()=>bFlushFree(el),700)});
-bk.addEventListener('focusout',e=>{const tk=e.target.closest('[data-btkt]');if(tk){clearTimeout(bNoteT);bFlushTk(tk)}const n=e.target.closest('[data-bnote]');if(n){clearTimeout(bNoteT);const f=n.dataset.bnote,v=n.value,D=bKeyOf(n);if((bGet(D)[f]||'')!==v)bPut(D,x=>{x[f]=v})}
- const p=e.target.closest('[data-bprit]');if(p){clearTimeout(bNoteT);const k=+p.dataset.bprit,v=p.value,D=bs.key;if(((bPri(D)[k]||{}).t||'')!==v)bPriPut(D,k,{t:v})}
- const f=e.target.closest('[data-bfreet]');if(f){clearTimeout(bNoteT);bFlushFree(f)}
- const jt=e.target.closest('[data-bjlt]');if(jt){clearTimeout(bNoteT);bFlushJl(jt)}
- const ja=e.target.closest('[data-badd="jl"]');if(ja&&ja.value.trim()){const v=ja.value.trim();ja.value='';bJlAdd(bKeyOf(ja),v);bPend=true}
- const ct=e.target.closest('[data-bcoldt],[data-bcoldn]');if(ct){clearTimeout(bNoteT);bFlushCold()}
- const po=e.target.closest('[data-bpot],[data-bpoc],[data-bpom],[data-bpos],[data-bpod]');if(po){clearTimeout(bNoteT);bFlushPO()}
- setTimeout(()=>{if(bPend&&view==='book'&&!(document.activeElement&&bk.contains(document.activeElement)&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)))renderBook(true)},50)});
+bk.addEventListener('input',e=>{if(e.target.matches&&e.target.matches('textarea.b-ruled,textarea.b-add'))bGrow(e.target)}); // v100k: no autosave while typing; text is saved only by Save in the edit view
+bk.addEventListener('focusout',()=>{setTimeout(()=>{if(bPend&&view==='book'&&!(document.activeElement&&bk.contains(document.activeElement)&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)))renderBook(true)},50)}); // v100k: leaving a field no longer saves text
 // swipe: horizontal (days, follow the finger + page-flip); vertical on phone (right page slides up from below). Card scrolling is not hijacked.
 let bTX=null;
 function bResetTx(p){if(!p)return;p.style.transition='';p.style.transform='';p.style.zIndex='';p.style.willChange=''}
@@ -757,3 +736,117 @@ let bWasSpread=bSpread();addEventListener('resize',()=>{const s=bSpread();if(s!=
 let bLastDay=today();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;const t=today();if(t!==bLastDay){bLastDay=t;if(view==='book'){bs={sec:'day',key:t,side:'L'};renderBook()}}});
 if(view==='book')render();
+
+// ---------- v100k: proper edit view. Inline text fields become tap-to-open buttons; a dedicated editor dialog saves only on Save, Cancel discards. ----------
+const bEOAttr=d=>`data-beo="${esc(JSON.stringify(d))}"`;
+function bMkOpen(src,d,text,ph,multi){const b=document.createElement('button');b.type='button';
+ b.className='b-eo'+(multi?' b-eo-multi':'')+(String(text||'').trim()?'':' b-eo-ph');
+ b.setAttribute('data-beo',JSON.stringify(d));b.textContent=String(text||'').trim()?text:(ph||'tap to write');b.setAttribute('aria-label',(ph||'Edit')+' (tap to open the editor)');
+ src.replaceWith(b);return b}
+function bSwapEditors(el){if(!el)return;
+ // Cold Storage entries / new entry: title + body open one editor
+ el.querySelectorAll('[data-bcoldt]').forEach(t=>{const box=t.closest('.b-cent')||t.parentNode,id=t.dataset.bcoldt,n=box.querySelector('[data-bcoldn]');
+  const b=document.createElement('button');b.type='button';b.className='b-eo b-eo-multi b-eo-cold';b.setAttribute('data-beo',JSON.stringify({k:'cold',id}));
+  b.innerHTML=`<span class="jx">${esc(t.value||'')}</span>${n&&n.value?`<span class="b-read">${bReadTxt(n.value)}</span>`:''}`;
+  t.replaceWith(b);if(n)n.remove()});
+ el.querySelectorAll('[data-bcoldnew]').forEach(n=>{const box=n.closest('.b-cent-new')||n.parentNode,t=box.querySelector('[data-badd="cold"]');if(t)bMkOpen(t,{k:'coldnew'},'',t.placeholder,false);n.remove()});
+ el.querySelectorAll('[data-badd="cold"]').forEach(t=>bMkOpen(t,{k:'coldnew'},'',t.placeholder,false));
+ // PO funnel rows / new PO
+ el.querySelectorAll('[data-bpot]').forEach(t=>{const box=t.closest('.b-porow')||t.parentNode,id=t.dataset.bpot,g=a=>{const x=box.querySelector(`[data-${a}]`);return x?x.value:''};
+  const meta=[g('bpoc'),g('bpom'),g('bpos'),g('bpod')].filter(Boolean).join(' · ');
+  const b=document.createElement('button');b.type='button';b.className='b-eo b-eo-multi';b.setAttribute('data-beo',JSON.stringify({k:'po',id}));
+  b.innerHTML=`<span class="jx">${esc(t.value||'')}</span>${meta?`<span class="b-pom">${esc(meta)}</span>`:''}`;
+  t.replaceWith(b);box.querySelectorAll('[data-bpoc],[data-bpom],[data-bpos],[data-bpod]').forEach(x=>(x.closest('label')||x).remove())});
+ el.querySelectorAll('.b-ponew').forEach(box=>{const t=box.querySelector('[data-badd="po"]');if(t)bMkOpen(t,{k:'ponew'},'',t.placeholder,false);box.querySelectorAll('.b-poflds').forEach(x=>x.remove())});
+ // Important dates rows (hidden page): date + text
+ el.querySelectorAll('input.b-idtext[data-bkid]').forEach(t=>{const row=t.closest('.b-id'),k=+t.dataset.bkid,dd=row&&row.querySelector('.b-iddate'),dv=dd?dd.value:'';
+  bMkOpen(t,{k:'ids',i:k},[dv,t.value].filter(Boolean).join(' — '),'date — what happens',false);if(dd)dd.remove()});
+ el.querySelectorAll('textarea, input').forEach(t=>{if(!el.contains(t))return;const ds=t.dataset,D=bKeyOf(t);
+  if(ds.badd!=null){const d={k:'add',kind:ds.badd,D};if(ds.btag)d.tag=ds.btag;if(ds.badd==='todo'){const sel=t.parentNode.querySelector('.b-tsel');if(sel)d.sel=1}
+   const b=bMkOpen(t,d,'',ds.badd==='jl'?'+ add a journal entry':t.placeholder,ds.badd==='jl');return}
+  if(ds.bjlt!=null)return void bMkOpen(t,{k:'jl',D,id:ds.bjlt},t.value,'Journal entry',true);
+  if(ds.bprit!=null)return void bMkOpen(t,{k:'pri',D:bs.key,i:+ds.bprit},t.value,t.placeholder,false);
+  if(ds.bfreet!=null)return void bMkOpen(t,{k:'free',D,key:ds.bfreet,i:+ds.bi},t.value,'Line '+(+ds.bi+1),false);
+  if(ds.btkt!=null)return void bMkOpen(t,{k:'tk',id:ds.btkt,i:+ds.bi},t.value,t.placeholder,false);
+  if(ds.bnote!=null)return void bMkOpen(t,{k:'note',D,f:ds.bnote},t.value,t.placeholder,true);
+  if(ds.bcust!=null)return void bMkOpen(t,{k:'cust',i:+ds.bcust},t.value,t.placeholder,false);
+  if(ds.bplan!=null)return void bMkOpen(t,{k:'plan',i:+ds.bplan},t.value,t.placeholder,false);
+  if(ds.bkhab!=null)return void bMkOpen(t,{k:'hab',i:+ds.bkhab},t.value,'Habit name',false);
+  if(t.id==='bJText')return;
+  if(t.tagName==='TEXTAREA')bMkOpen(t,{k:'none'},t.value,t.placeholder,true)});
+ // Read-view entries: tap to open in the editor
+ el.querySelectorAll('.b-jle[data-bjl] > span.t').forEach(s=>{const box=s.closest('[data-bkey]'),D=box?box.dataset.bkey:bs.key;s.classList.add('b-eo-rd');s.setAttribute('data-beo',JSON.stringify({k:'jl',D:s.parentNode.dataset.bjld||D,id:s.parentNode.dataset.bjl}));s.setAttribute('role','button')});
+ el.querySelectorAll('.b-jcard .b-read').forEach(s=>{const box=s.closest('[data-bkey]'),D=box?box.dataset.bkey:bs.key;s.classList.add('b-eo-rd');s.setAttribute('data-beo',JSON.stringify({k:'note',D,f:'jnl'}));s.setAttribute('role','button')});
+ el.querySelectorAll('.b-card.b-kb .b-read').forEach(s=>{const box=s.closest('[data-bkey]'),D=box?box.dataset.bkey:bs.key;s.classList.add('b-eo-rd');s.setAttribute('data-beo',JSON.stringify({k:'note',D,f:'km'}));s.setAttribute('role','button')});
+}
+let bEdCur=null;
+function bEdDlg(){let d=$('#bEdDlg');if(d)return d;d=document.createElement('dialog');d.id='bEdDlg';d.className='b-eddlg';document.body.appendChild(d);
+ d.addEventListener('cancel',e=>{e.preventDefault();bEdCancel()});
+ d.addEventListener('click',e=>{if(e.target===d)return;const b=e.target.closest('[data-bede]');if(!b)return;if(b.dataset.bede==='save')bEdSave();else bEdCancel()});
+ d.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();bEdSave()}});
+ return d}
+const bEdF=(n,label,val,o={})=>o.input?`<label class="b-edl">${esc(label)}<input name="${n}" type="${o.type||'text'}" value="${esc(val||'')}" ${o.max?`maxlength="${o.max}"`:''} autocomplete="off"></label>`
+ :`<label class="b-edl">${label?esc(label):''}<textarea name="${n}" rows="${o.rows||6}" ${o.max?`maxlength="${o.max}"`:''} placeholder="${esc(o.ph||'')}">${esc(val||'')}</textarea></label>`;
+function bEdSpec(d){const D=d.D,dd=D?bGet(D):{};
+ switch(d.k){
+  case 'jl':{if(d.id){const e=bJRaw(dd.jl).find(x=>x.id===d.id);return{title:'Edit journal entry',fields:[bEdF('t','',e?e.t:'',{rows:8,max:4000})],v:{t:e?e.t:''}}}return{title:'New journal entry',fields:[bEdF('t','',d.pre||'',{rows:8,max:4000,ph:'Write the journal entry…'})],v:{t:d.pre||''}}}
+  case 'note':{const v=String(dd[d.f]||'');return{title:d.f==='km'?'Kannan → Murph':d.f==='jnl'?'Journal note':'Notes',fields:[bEdF('t','',v,{rows:9})],v:{t:v}}}
+  case 'pri':{const v=bPri(D)[d.i].t;return{title:'Priority '+(d.i+1),fields:[bEdF('t','',v,{rows:3,max:500})],v:{t:v}}}
+  case 'free':{const e=bList(dd[d.key])[d.i]||{},pre=d.key==='ev'&&e.tm?e.tm+' ':'';const v=pre+(e.t||'');return{title:'Edit line',fields:[bEdF('t','',v,{rows:3,max:500})],v:{t:v}}}
+  case 'tk':{const v=bTkBoxes(d.id)[d.i].t||'';return{title:'Line '+(d.i+1),fields:[bEdF('t','',v,{rows:3,max:500})],v:{t:v}}}
+  case 'cust':{const lg=bLog(bs.key);const v=(lg&&lg.place)||'';return{title:'Day log · Customer',fields:[bEdF('t','',v,{input:1,max:80})],v:{t:v}}}
+  case 'plan':{const lg=bLog(bs.key);const v=(lg&&lg.plan)||'';return{title:'Day log · Remarks',fields:[bEdF('t','',v,{rows:3,max:500})],v:{t:v}}}
+  case 'hab':{const h=H.habits[d.i]||{};return{title:'Habit name',fields:[bEdF('t','',h.name||'',{input:1,max:40})],v:{t:h.name||''}}}
+  case 'ids':{const x=idSlots()[d.i]||{date:'',text:''};return{title:'Important date '+(d.i+1),fields:[bEdF('d','Date',x.date,{input:1,type:'date'}),bEdF('t','What happens',x.text,{input:1,max:120})],v:{d:x.date,t:x.text}}}
+  case 'cold':{const i=items.find(x=>x.id===d.id)||{};return{title:'Cold Storage entry',fields:[bEdF('t','Title',i.title||'',{rows:2,max:500}),bEdF('n','Entry',i.notes||'',{rows:7})],v:{t:i.title||'',n:i.notes||''}}}
+  case 'coldnew':return{title:'New Cold Storage entry',fields:[bEdF('t','Title','',{rows:2,max:500}),bEdF('n','Entry','',{rows:7})],v:{t:'',n:''}}
+  case 'po':{const i=items.find(x=>x.id===d.id)||{};const v={t:i.title||'',c:i.customer||'',m:i.cm||'',s:i.stage||'',d:i.due||''};return{title:'PO funnel entry',fields:[bEdF('t','Title',v.t,{rows:2,max:500}),bEdF('c','Customer',v.c,{input:1,max:200}),bEdF('m','CM (L)',v.m,{input:1,max:20}),bEdF('s','Stage',v.s,{input:1,max:80}),bEdF('d','Close date',v.d,{input:1,type:'date'})],v}}
+  case 'ponew':return{title:'New PO funnel entry',fields:[bEdF('t','Title','',{rows:2,max:500}),bEdF('c','Customer','',{input:1,max:200}),bEdF('m','CM (L)','',{input:1,max:20}),bEdF('s','Stage','',{input:1,max:80}),bEdF('d','Close date','',{input:1,type:'date'})],v:{t:'',c:'',m:'',s:'',d:''}}
+  case 'add':{const names={jl:'New journal entry',tdy:'New task',task:'New task',ev:'New event',pend:'New pending item',rows:'New line',calls:'New call',call:'New call',goals:'New goal',goal:'New goal',focus:'New Focus topic',todo:'New To do',type:'New To do'};
+   const f=[bEdF('t','',d.pre||'',{rows:d.kind==='jl'?8:3,max:d.kind==='jl'?4000:500,ph:d.kind==='ev'?'e.g. 10:00 Call NITC':'Write here…'})];
+   if(d.sel)f.push(`<label class="b-edl">Task type<select name="tg">${BKADDT.map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select></label>`);
+   return{title:names[d.kind]||'New entry',fields:f,v:{t:d.pre||''}}}
+ }
+ return null}
+function bEdOpen(d){const sp=bEdSpec(d);if(!sp)return;const dlg=bEdDlg();bEdCur={d,v0:sp.v};
+ dlg.innerHTML=`<form method="dialog" onsubmit="return false"><div class="b-edh">${esc(sp.title)}</div>${sp.fields.join('')}<div class="b-edn">Saved only when you tap Save. Cancel discards changes.</div><div class="btns b-edb"><button type="button" data-bede="cancel">Cancel</button><button type="button" class="primary" data-bede="save">Save</button></div></form>`;
+ dlg.showModal();const f=dlg.querySelector('textarea, input');if(f){f.focus();try{const n=f.value.length;if(f.setSelectionRange&&f.type!=='date')f.setSelectionRange(n,n)}catch(e){}}}
+function bEdVals(){const dlg=bEdDlg(),o={};dlg.querySelectorAll('[name]').forEach(x=>o[x.name]=x.value);return o}
+function bEdDirty(){if(!bEdCur)return false;const v=bEdVals();return Object.keys(v).some(k=>String(v[k]||'')!==String((bEdCur.v0||{})[k]||''))||(bEdCur.d.pre&&false)}
+function bEdClose(){const dlg=bEdDlg();bEdCur=null;if(dlg.open)dlg.close();bPend=true;setTimeout(()=>{if(view==='book')renderBook(true)},0)}
+function bEdCancel(){if(bEdDirty()&&!confirm('Discard what you wrote?'))return;bEdClose()}
+function bEdSave(){if(!bEdCur)return;const d=bEdCur.d,v=bEdVals(),D=d.D,t=String(v.t||'').trim();
+ switch(d.k){
+  case 'jl':
+   if(!d.id){if(!t){toast('Write something first');return}bJlAdd(D,String(v.t).replace(/\s+$/,'').replace(/^\s+/,''))}
+   else{if(!t){toast('A journal entry cannot be empty');return}const cur=bJRaw(bGet(D).jl).find(e=>e.id===d.id);if(cur&&cur.t!==v.t)bPut(D,x=>{x.jl=bJRaw(x.jl).map(e=>e.id===d.id?Object.assign(e,{t:v.t,ed:bIsoIST(Date.now())}):e)})}
+   break;
+  case 'note':if(String(bGet(D)[d.f]||'')!==v.t)bPut(D,x=>{x[d.f]=v.t});break;
+  case 'pri':if(bPri(D)[d.i].t!==v.t)bPriPut(D,d.i,{t:v.t});break;
+  case 'free':{const e=bList(bGet(D)[d.key])[d.i];if(!e)break;
+   if(d.key==='ev'){const m=t.match(/^(\d{1,2}[:.]\d{2})\s+(.*)$/);const nt=m?m[2]:t,tm=m?m[1].replace('.',':'):(e.tm||'');
+    if(nt!==e.t||tm!==(e.tm||'')){bListPut(D,'ev',d.i,{t:nt,tm});bPut(D,x=>{(x.ev||[]).sort((p,q)=>((p&&p.tm)||'99').localeCompare((q&&q.tm)||'99'))})}}
+   else if((e.t||'')!==v.t)bListPut(D,d.key,d.i,{t:v.t});break}
+  case 'tk':if((bTkBoxes(d.id)[d.i].t||'')!==v.t)bTkPut(d.id,d.i,{t:v.t});break;
+  case 'cust':{const lg=bLog(bs.key);if(((lg&&lg.place)||'')!==t)bSetLog(d.i,{place:t});break}
+  case 'plan':{const lg=bLog(bs.key);if(((lg&&lg.plan)||'')!==t)bSetLog(d.i,{plan:t});break}
+  case 'hab':{const h=H.habits[d.i];if(h&&t&&t!==h.name){h.name=t;H.updatedAt=Date.now();hsave();toast('Habit renamed')}break}
+  case 'ids':{if(typeof idSlots!=='function')break;const sl=idSlots();sl[d.i]={date:v.d||'',text:String(v.t||'').trim()};idSave(sl);break}
+  case 'cold':{const i=items.find(x=>x.id===d.id);if(!i)break;let ch=false;if(t&&t!==i.title){i.title=t;ch=true}if((i.notes||'')!==v.n){i.notes=v.n;ch=true}if(ch){i.updatedAt=Date.now();save()}break}
+  case 'coldnew':if(!t){toast('Write a title first');return}add(t,'cold',{notes:String(v.n||'').trim()});break;
+  case 'po':{const i=items.find(x=>x.id===d.id);if(!i)break;if(t)i.title=t;i.customer=String(v.c||'').trim();i.cm=String(v.m||'').trim();i.stage=String(v.s||'').trim();i.due=v.d||'';i.updatedAt=Date.now();save();break}
+  case 'ponew':if(!t){toast('Write a title first');return}add(t,'po',{customer:String(v.c||'').trim(),cm:String(v.m||'').trim(),stage:String(v.s||'').trim(),due:v.d||''});break;
+  case 'add':{const kind=d.kind;if(!t){toast('Write something first');return}const raw=String(v.t).trim();
+   if(kind==='task'||kind==='tdy')bPut(D,x=>{(x.tdy=x.tdy||[]).push({t:raw,done:false})});
+   else if(kind==='pend')bPut(D,x=>{(x.pend=x.pend||[]).push({t:raw,done:false})});
+   else if(kind==='todo'){const tg=v.tg;if(add(raw,'todo')&&tg){const i=items[items.length-1];if(!i.tags.includes(tg))i.tags.push(tg);save()}}
+   else if(kind==='focus')add(raw,'focus');
+   else if(kind==='rows')bPut(D,x=>{(x.rows=x.rows||[]).push({t:raw,done:false})});
+   else if(kind==='type'){if(add(raw,'todo')){const i=items[items.length-1];const tg=d.tag;if(tg&&!i.tags.includes(tg))i.tags.push(tg);save()}}
+   else if(kind==='call'||kind==='calls')bPut(D,x=>{(x.calls=x.calls||[]).push({t:raw,done:false})});
+   else if(kind==='goal'||kind==='goals')bPut(D,x=>{(x.goals=x.goals||[]).push({t:raw,done:false})});
+   else if(kind==='jl')bJlAdd(D,raw);
+   else if(kind==='ev'){const m=raw.match(/^(\d{1,2}[:.]\d{2})\s*(.*)$/);bPut(D,x=>{(x.ev=x.ev||[]).push(m?{tm:m[1].replace('.',':'),t:m[2]||raw}:{tm:'',t:raw});x.ev.sort((p,q)=>(p.tm||'99').localeCompare(q.tm||'99'))})}
+   break}
+ }
+ toast('Saved');bEdClose()}
