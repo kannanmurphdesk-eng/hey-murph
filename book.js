@@ -376,12 +376,12 @@ function bCuPage(p){const L=bCuL(),P=bCuPages(),V=window.HMVault||{};
  return hd+bCard('mint b-roomy',`${esc(chunk[0]&&chunk[0].r||'Customers')} <em>${chunk.length} on this page</em>`,rows||'<div class="b-empty">Nothing here.</div>')}
 function bCuSpread(j){return{L:bCuPage(2*j),R:bCuPage(2*j+1),fo:'Customer Universe'}}
 // v100 navigation helpers
-const bNavSec=()=>['day','mp','month','jr','tk','cu'].includes(bs.sec);
-const bPageCount=()=>bs.sec==='tk'?BKTP.length:bs.sec==='cu'?bCuPages():bs.sec==='jr'?bJrCount():0;
-function bCanNav(dir){if(bs.sec==='day'||bs.sec==='mp'||bs.sec==='month')return true;if(bs.sec!=='tk'&&bs.sec!=='cu'&&bs.sec!=='jr')return false;const k=+bs.key||0;
+const bNavSec=()=>['day','mp','month','jr','tk','cu','daily'].includes(bs.sec); // v100l: daily
+const bPageCount=()=>bs.sec==='daily'?hdCount():bs.sec==='tk'?BKTP.length:bs.sec==='cu'?bCuPages():bs.sec==='jr'?bJrCount():0;
+function bCanNav(dir){if(bs.sec==='day'||bs.sec==='mp'||bs.sec==='month')return true;if(bs.sec!=='tk'&&bs.sec!=='cu'&&bs.sec!=='jr'&&bs.sec!=='daily')return false;const k=+bs.key||0;
  if(!bSpread()){const pn=2*k+(bs.side==='R'?1:0)+dir;return pn>=0&&pn<bPageCount()}const N=Math.ceil(bPageCount()/2);return k+dir>=0&&k+dir<N}
-const bDivI=s=>({day:0,month:0,mp:.5,jr:.7,tk:1,cu:2,settings:3})[s]??1;
-function bPageLab(side){const k=+bs.key||0,pn=2*k+(side==='R'?1:0);if(bs.sec==='tk'){const P=BKTP[pn];return P?P.n:''}if(bs.sec==='jr')return pn<bJrCount()?'Journal · p.'+(pn+1):'';if(bs.sec==='cu')return pn<bCuPages()?'Customer Universe · p.'+(pn+1):'';return''}
+const bDivI=s=>({day:0,month:0,mp:.5,jr:.7,daily:.8,tk:1,cu:2,settings:3})[s]??1;
+function bPageLab(side){if(bs.sec==='daily'){const q=2*(+bs.key||0)+(side==='R'?1:0);return q<hdCount()?'Hey Murph Daily · p.'+(q+1):''}const k=+bs.key||0,pn=2*k+(side==='R'?1:0);if(bs.sec==='tk'){const P=BKTP[pn];return P?P.n:''}if(bs.sec==='jr')return pn<bJrCount()?'Journal · p.'+(pn+1):'';if(bs.sec==='cu')return pn<bCuPages()?'Customer Universe · p.'+(pn+1):'';return''}
 // ---------- Settings ----------
 function bkSettings(){const sl=($('#syncLine')||{}).textContent||'Sync status unknown';
  const hd=`<div class="b-hd"><div class="b-title">Settings<small>Hey Murph · ${typeof APPV!=='undefined'?APPV:''}</small></div></div>`;
@@ -395,11 +395,12 @@ function bkSettings(){const sl=($('#syncLine')||{}).textContent||'Sync status un
 // ---------- linear frame ----------
 function bSpreadOf(){const s=bs;
  if(s.sec==='day')return bDay(s.key);if(s.sec==='mp')return bMp(s.key);if(s.sec==='month')return bMonth(s.key);if(s.sec==='settings')return bkSettings();
+ if(s.sec==='daily')return hdSpread(); // v100l: Hey Murph Daily
  if(s.sec==='jr'){s.key=Math.max(0,Math.min(Math.ceil(bJrCount()/2)-1,+s.key||0));return bJrSpread(s.key)}
  if(s.sec==='cu'){s.key=Math.max(0,Math.min(bCuSpreads()-1,+s.key||0));return bCuSpread(s.key)}
  if(s.sec!=='tk'){const m={del:7,pay:8}[s.sec];s.sec='tk';s.key=m!=null?Math.floor(m/2):0;s.side=m!=null&&m%2?'R':'L'}
  s.key=Math.max(0,Math.min(BKTN-1,+s.key||0));return bTkSpread(s.key)}
-function bLabel(n){if(!n)return'';if(n.sec==='day')return n.key===today()?'Today':bShort(n.key);if(n.sec==='mp')return'Murph page';if(n.sec==='jr')return'Journal';if(n.sec==='month')return'Calendar';if(n.sec==='tk')return'Tasks';if(n.sec==='cu')return'Customer Universe';return n.sec==='settings'?'Settings':''}
+function bLabel(n){if(!n)return'';if(n.sec==='day')return n.key===today()?'Today':bShort(n.key);if(n.sec==='mp')return'Murph page';if(n.sec==='jr')return'Journal';if(n.sec==='daily')return'Hey Murph Daily';if(n.sec==='month')return'Calendar';if(n.sec==='tk')return'Tasks';if(n.sec==='cu')return'Customer Universe';return n.sec==='settings'?'Settings':''}
 function bDayLab(D){const t=today();if(D===t)return'Today';if(D===bAdd(t,-1))return'Yesterday';if(D===bAdd(t,1))return'Tomorrow';return bShort(D)}
 function bFeet(ph){const todayB='<span class="b-pgn b-back" data-btoday="1">← Back to today</span>';
  const pgn=(attr,lab,off)=>`<span class="b-pgn${off?' off':''}" ${attr}>${lab}</span>`;
@@ -409,7 +410,7 @@ function bFeet(ph){const todayB='<span class="b-pgn b-back" data-btoday="1">← 
                R:`<div class="b-ft">${fo(`<button type="button" class="b-vnav" data-bside="-1" aria-label="Page 1">↓</button>`)}</div>`};
   return{L:`<div class="b-ft">${fo('')}</div>`,R:`<div class="b-ft">${fo('')}</div>`}}
  const lab=bLabel(bs)||'';
- if(bs.sec==='tk'||bs.sec==='cu'||bs.sec==='jr'){const pl=bPageLab;
+ if(bs.sec==='tk'||bs.sec==='cu'||bs.sec==='jr'||bs.sec==='daily'){const pl=bPageLab;
   if(ph)return{L:`<div class="b-ft">${todayB}${fo(pl('L'))}<span class="b-pgn off"></span></div>`,R:`<div class="b-ft">${todayB}${fo(pl('R'))}<span class="b-pgn off"></span></div>`};
   return{L:`<div class="b-ft">${todayB}${fo(pl('L'))}<span class="b-pgn off"></span></div>`,R:`<div class="b-ft"><span class="b-pgn off"></span>${fo(pl('R'))}${todayB}</div>`}}
  if(ph)return{L:`<div class="b-ft">${todayB}${fo(`<button type="button" class="b-vnav" data-bside="1" aria-label="Other side">↑</button> ${lab}`)}<span class="b-pgn off"></span></div>`,
@@ -418,7 +419,7 @@ function bFeet(ph){const todayB='<span class="b-pgn b-back" data-btoday="1">← 
         R:`<div class="b-ft"><span class="b-pgn off"></span>${fo(lab)}${todayB}</div>`}}
 let bkRib=false;
 function bTabs(ph){const act=bs.sec==='tk'?'tk'+(2*(+bs.key||0)+(ph&&bs.side==='R'?1:0)):bs.sec;
- const R=[['day','Calendar','Cal','#ffb3a6','dv'],['month','Month','Month','#a9d4f5',''],['mp','Murph page','Murph','#c8b6ff','dv'],['jr','Journal','Jrnl','#bfe6f2',''],...BKTP.map((P,i)=>['tk'+i,P.n.replace('Preventive Damage Control','PDC').replace('Damage Control','DC'),P.k,P.tc,i===0?'dv':'']),['cu','Customer Universe','Cust','#7fd3c4','dv'],['settings','Settings','⚙','#1e2a5a','']];
+ const R=[['day','Calendar','Cal','#ffb3a6','dv'],['month','Month','Month','#a9d4f5',''],['mp','Murph page','Murph','#c8b6ff','dv'],['jr','Journal','Jrnl','#bfe6f2',''],['daily','Daily','Daily','#f4efe3',''],...BKTP.map((P,i)=>['tk'+i,P.n.replace('Preventive Damage Control','PDC').replace('Damage Control','DC'),P.k,P.tc,i===0?'dv':'']),['cu','Customer Universe','Cust','#7fd3c4','dv'],['settings','Settings','⚙','#1e2a5a','']];
  const ver=typeof APPV!=='undefined'?APPV:'';
  return`<button type="button" class="b-ref" data-bkref="1" title="Refresh: sync from Dropbox, and update the app if a new version is waiting">↻ <span class="b-ref-lab">Refresh</span> <small>${esc(ver)}</small></button>
  <button type="button" class="b-rib${bkRib?' on':''}" data-bkrib="1" aria-label="Bookmarks" title="Bookmarks">🔖</button>
@@ -437,6 +438,7 @@ function renderBook(force){const el=$('#book');if(!el)return;el.hidden=false;
  el.className=(ph?(bs.side==='R'?'b-phone b-up':'b-phone'):'b-spread')+(bkRib?' b-bm':'');
  el.innerHTML=`<div class="b-book"><div class="b-pg b-L"><div class="b-in">${S.L}</div>${ft.L}${goto}${bFolds(ph,'L')}</div><div class="b-spine">${rings}</div><div class="b-pg b-R"><div class="b-in">${S.R}</div>${ft.R}${goto}${bFolds(ph,'R')}</div><div class="b-holes">${holes}</div></div>${bTabs(ph)}`;
  if(keepJ&&$('#bJText'))$('#bJText').value=keepJ;
+ if(typeof hdCheckFit==='function')hdCheckFit(); // v100l: Hey Murph Daily pages must not run into the footer
  bPenApply();
  bSwapEditors(el)}
 // ---------- smooth page turn (Web Animations, transforms only) ----------
@@ -612,7 +614,7 @@ bk.addEventListener('click',e=>{const q=s=>e.target.closest(s),D=bKeyOf(e.target
  if(b=q('[data-byt]')){const k=+b.dataset.byt,D=bs.key,n=bYestLines(D).length;bPut(D,x=>{const a=Array.from({length:n},(_,i)=>!!(Array.isArray(x.yt)?(x.yt[i]&&typeof x.yt[i]==='object'?x.yt[i].done:x.yt[i]):0));a[k]=!a[k];x.yt=a});return bRedraw()}
  if(b=q('[data-bside]'))return bSlide(+b.dataset.bside);
  if(b=q('[data-bcold]')){const d=+b.dataset.bcold,k=bs.key+d,N=bColdN();if(k<0||k>=N)return;return bTurn(d,()=>{bs={sec:'cold',key:k,side:'L'}})}
- if(b=q('[data-btab]')){const k=b.dataset.btab;if(k==='day')return bGo('day',today());if(k==='month')return bGo('month',today().slice(0,7));if(k==='mp')return bGo('mp',today());if(k==='jr')return bGo('jr',0);if(k==='cu')return bGo('cu',0);if(k==='settings')return bGo('settings',0);if(k.startsWith('tk')){const pn=+k.slice(2);return bGo('tk',Math.floor(pn/2),bSpread()?'L':(pn%2?'R':'L'))}return}
+ if(b=q('[data-btab]')){const k=b.dataset.btab;if(k==='day')return bGo('day',today());if(k==='month')return bGo('month',today().slice(0,7));if(k==='mp')return bGo('mp',today());if(k==='jr')return bGo('jr',0);if(k==='daily')return bGo('daily',0);if(k==='cu')return bGo('cu',0);if(k==='settings')return bGo('settings',0);if(k.startsWith('tk')){const pn=+k.slice(2);return bGo('tk',Math.floor(pn/2),bSpread()?'L':(pn%2?'R':'L'))}return}
  if(b=q('[data-btk]')){const id=b.dataset.btk,k=+b.dataset.bi;bTkPut(id,k,{done:!bTkBoxes(id)[k].done});return bRedraw()}
  if(b=q('[data-bcu]')){const V=window.HMVault;if(V&&V.open)V.open(b.dataset.bcu);return}
  if(b=q('[data-bcupg]')){const pn=+b.dataset.bcupg;return bGo('cu',Math.floor(pn/2),bSpread()?'L':(pn%2?'R':'L'))}
