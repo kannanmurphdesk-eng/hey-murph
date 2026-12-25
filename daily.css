@@ -39,3 +39,11 @@
 /* desktop spread: keep newspaper text clear of the binding rings */
 #book.b-spread .b-L > .b-in .hd-paper{padding-right:44px}
 #book.b-spread .b-R > .b-in .hd-paper{padding-left:48px}
+
+.hd-band{padding-top:14px}
+.hd-band h2{font-size:13px;letter-spacing:2.4px;text-transform:uppercase;text-align:center;border-top:2px solid #161616;border-bottom:1px solid #161616;padding:5px 0;margin:0 0 4px}
+.hd-story h2{font-size:18px}
+.hd-next{margin-top:4px}
+.hd-note{font-size:13px!important;font-style:italic}
+.hd-mission{margin-top:6px}
+.hd-deck p{margin:0 0 8px}

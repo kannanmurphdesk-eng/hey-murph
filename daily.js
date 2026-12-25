@@ -103,7 +103,24 @@ function hdJr(x){if(!x.jr)return 'No journal note has been written yet.';
  const W=hdWeekday(x.jr.date),Q=x.jr.items.map(t=>`“${esc(t.replace(/[\s.]*$/,''))}”`);
  if(Q.length===1)return `${W}'s journal note reads: ${Q[0]}.`;
  return `${W}'s journal notes read: ${hdJoin(Q)}.`}
-function hdBlocks(D){const x=hdData(D),n=x.left,end=`${hdDayMonth(HD_FY_END)} ${HD_FY_END.slice(0,4)}`;
+function hdWritten(D){
+ const E=HD_EDITIONS[D]; if(!E) return null;
+ const n=hdDayDiff(D,HD_FY_END);
+ const mast=`<div class="hd-head"><div class="hd-mast">Hey Murph Daily</div><div class="hd-date">${esc(E.date)}</div><div class="hd-strip"><div class="hd-count"><span class="hd-count-k">Countdown</span><span class="hd-count-n">${n>0?n:0}</span><span class="hd-count-l">days to the financial year ending ${hdDayMonth(HD_FY_END)} ${HD_FY_END.slice(0,4)}</span></div></div></div><div class="hd-rule"></div>`;
+ const run=`<div class="hd-run"><span class="hd-run-n">Hey Murph Daily</span><span>${esc(E.date)}</span></div><div class="hd-rule"></div>`;
+ const blocks=E.blocks.map(b=>{
+  if(b.s) return `<section class="hd-sec hd-band"><h2>${esc(b.s)}</h2></section>`;
+  if(b.k) return `<div class="hd-kicker">${esc(b.k)}</div><h1 class="hd-lead">${esc(b.h)}</h1><div class="hd-deck">${(b.p||[]).map(t=>`<p>${esc(t)}</p>`).join('')}${b.m?`<p class="hd-mission"><b>The mission:</b> ${esc(b.m)}</p>`:''}</div>`;
+  const paras=(b.p||[]).map(t=>`<p>${esc(t)}</p>`).join('');
+  const next=b.n?`<p class="hd-next"><b>Next move:</b> ${esc(b.n)}</p>`:'';
+  const note=b.f?`<p class="hd-note">${esc(b.f)}</p>`:'';
+  return `<section class="hd-sec hd-story"><h2>${esc(b.h)}</h2>${paras}${next}${note}</section>`;
+ });
+ return {mast,run,blocks};
+}
+function hdBlocks(D){
+ const W=hdWritten(D); if(W) return W;
+const x=hdData(D),n=x.left,end=`${hdDayMonth(HD_FY_END)} ${HD_FY_END.slice(0,4)}`;
  const count=`<div class="hd-count"><span class="hd-count-k">Countdown</span><span class="hd-count-n">${n>0?n:0}</span><span class="hd-count-l">days to the financial year ending ${hdDayMonth(HD_FY_END)} ${HD_FY_END.slice(0,4)}</span></div>`;
  const mast=`<div class="hd-head"><div class="hd-mast">Hey Murph Daily</div><div class="hd-sub">Official work · From Hey Murph</div></div><div class="hd-date">${esc(hdLong(D))}</div><div class="hd-strip">${count}</div><div class="hd-rule"></div>`;
  const run=`<div class="hd-run"><span class="hd-run-n">Hey Murph Daily</span><span>${esc(hdLong(D))}</span></div><div class="hd-rule"></div>`;
@@ -146,3 +163,48 @@ function hdHint(i,N){if(i===N-1)return 'Built from Hey Murph. Official work only
 let hdShrink=0,hdReflow=false;
 function hdCheckFit(){if(bs.sec!=='daily'||hdReflow)return;const bad=[...bk.querySelectorAll('.hd-paper:not(.hd-measure)')].some(P=>{const f=P.querySelector('.hd-foot'),b=P.querySelector('.hd-body');if(!f||!b)return false;const last=b.lastElementChild;return !!last&&last.getBoundingClientRect().bottom>f.getBoundingClientRect().top-2});
  if(bad&&hdShrink<6){hdShrink++;hdReflow=true;try{renderBook(true)}finally{hdReflow=false}}}
+
+
+// Written edition for 25 Dec 2026. Shown instead of the automatic task pages on that date only.
+const HD_EDITIONS={
+'2026-12-25':{
+ date:'Friday, 25 December 2026 · Christmas Day',
+ blocks:[
+  {k:'Front page',h:'Four local days to clear the desk before January',p:['Christmas is a holiday. Next week, 28 to 31 December, stays local, and the outstation visits move to early January.','The biggest case does not need a visit. LPSC Bangalore, at ₹24 L CM, is waiting on an internal costing step.'],m:'Finish what is under way, get the status of submitted quotes, and give every January visit one clear objective.'},
+  {s:'The big ticket'},
+  {h:'LPSC Bangalore | The next move is internal',p:['Leak test DAQ, POT134752. The revised quotation is submitted and the budget is available. On 24 December, Sasi Kumar asked for the costing sheet and advised a 5% discount. The postponed LPSC call does not hold up this step.'],n:'Share the costing sheet with Sasi Kumar and decide on the 5% discount.'},
+  {h:'NIT Puducherry | A rework holding up the next projects',p:['The soil column supplied last year was not installed successfully and still needs rework. The flume, POT117809 at ₹4.11 L CM, is affected. The coconut plantation project, POT134441 at ₹11.5 L CM, is still to be checked on the visit.'],n:'Get the service team’s rework and delivery update, and plan the January visit to Dr Senthil Kumar.'},
+  {h:'Amrita | The civil team holds the update',p:['Access IO, POT139376, ₹3.9 L CM. The budgetary quotation is submitted. The civil department is handling the project.'],n:'Ask the civil department for the latest status.'},
+  {h:'NPOL | A large inquiry waiting on inputs',p:['The turnkey inquiry needs substantial inputs from the NVH department and is on hold. How to take it forward is for the next national team discussion.'],n:'Put NPOL, and the pending weekly plan, on the office-day agenda.'},
+  {s:'Quotations under the spotlight'},
+  {h:'NIT Calicut | Two tenders, no answer yet',p:['Pario, POT139223, and Tempos, POT126680, were both submitted as tenders. Neither has had feedback. Dr Pratik Negi has not been responding.'],n:'Call the NIT Calicut purchase landline and ask for the status and expected decision date of both tenders.',f:'CM differs by record: Pario is ₹3.75 L on the sheet and ₹2.1 L in the records; Tempos is ₹4.65 L and ₹2.75 L.'},
+  {h:'ICAR-CICR | Budget known, reply missing',p:['Dr Raja, POT139225 at ₹4.4 L CM and POT126682. He mentioned a budget of about ₹12 L, and on 22 December said he would call back. No later reply is recorded.'],n:'Follow up with Dr Raja and confirm whether the purchase will be direct or by tender.',f:'POT126682 is Atmos 41 and ZL6 at ₹2.10 L on the sheet, and a SPAD meter at ₹1.5 L in the funnel.'},
+  {h:'IISc | The decision waits on a competitor’s demo',p:['Dr Muddu Sekar, Atmos 51 and ZL6, POT138292, ₹2.60 L CM. He is interested, but Campbell Scientific demo units are already in his field, and his decision depends on them. The call is postponed.'],n:'When the call is taken up, ask how the demo units are performing and when he expects to decide.'},
+  {h:'VIT Vellore | Due at year end, status unknown',p:['Structural lab DAQ, Dr Karthik Reddy, POT127598, ₹8.5 L CM. The quotation is submitted and the case is due 31 December. The VIT day next week is tentative.'],n:'If the VIT day happens, establish the quotation status, the budget and the purchase route.'},
+  {h:'CSIR-CLRI | A visit already marked as needed',p:['Load cell, POT133152, ₹1.52 L CM. The quotation is submitted, and the funnel marks a visit as required. CLRI is planned with IIT Madras next week.'],n:'On that day, get the customer’s feedback on the quotation and what is holding the decision.'},
+  {s:'Orders to chase'},
+  {h:'LCGC | Waiting on their purchase plan',p:['Tempos. The quotation has gone to this private customer, and regular follow-up is needed. No POT number is recorded.'],n:'Ask LCGC for their decision and expected order date.'},
+  {h:'CUTN | One visit, five openings',p:['Dr Senthil Kumar has four quoted cases, about ₹8.65 L CM together: Atmos 41, TDR350, the soil compaction meter and RT1. Ms Anjali Vijayan is looking for a water quality meter, and it is not known whether that comes this financial year or next. The visit is still to be fixed for early January.'],n:'Fix the CUTN visit and use it to establish budget, purchase route and timing for all five.'},
+  {h:'NCESS | January is the moment',p:['Hyprop, Dr Sreelash, POT138171, ₹5.89 L CM. He asked for price proof for a single-vendor purchase, which has been given, and said he would take it forward in January.'],n:'Meet Dr Sreelash on the Thiruvananthapuram visit and confirm the purchase route and timing.'},
+  {h:'Voltas | Three cases, one call',p:['Manoj. The reliability lab DAQ, POT127642 at ₹0.55 L CM; the existing ELT lab buzzer, POT127402; and the new ELT lab, POT140432 at ₹10 L CM. A follow-up visit is needed, and a call first would help.'],n:'Call Manoj for the status of all three, then plan the visit.',f:'POT127402 is ₹75,000 CM on the sheet and ₹1.15 L in the funnel.'},
+  {h:'Brakes India | Next week’s visit',p:['Load cell with Lemo connector, POT136704, ₹0.3 L CM. The quotation is submitted, and a visit is marked as required.'],n:'On the Brakes India day, get the quotation status, the budget and the purchase route.'},
+  {s:'New business'},
+  {h:'CSIR-CECRI | Still before quotation',p:['Dynamic DAQ, Ashok. They need a logger for strain gauge displacement, similar to the DAQ supplied to SRM University.'],n:'Make the technical visit and settle the requirement so a quotation can be prepared.'},
+  {h:'IIT Madras | Leads still with the civil team',p:['The civil department hosted the IGC event and holds the lead capture forms.'],n:'Collect the forms on the IIT Madras day and pick out the DAQ leads.'},
+  {h:'Schwing Stetter | A reference to follow up',p:['Chinraj’s team. The visit is to see whether there is scope for load cells or other products.'],n:'Arrange the meeting with Chinraj’s team.'},
+  {h:'Manipal | Know the budget first',p:['Heat flux on concrete. A visit is worthwhile, but the budget should be known before it.'],n:'Call to establish the budget.'},
+  {h:'Anna University | No reply yet',p:['Medical physics, Harini Loganathan.'],n:'Send a WhatsApp follow-up, and visit if needed.'},
+  {h:'NITK Surathkal | Interest in a low-cost logger',p:['Dr Anupam is interested in a low-cost data logger.'],n:'Plan a visit.'},
+  {s:'The local week'},
+  {h:'28 to 31 December | Dates not yet fixed',p:['Office day: LPSC costing sheet, the weekly plan and NPOL, the NIT Calicut purchase call, LCGC, Amrita, the NIT Puducherry service update, ICAR-CICR, Manipal and Anna University.','IIT Madras and CSIR-CLRI: collect the IGC lead forms and get the CLRI quotation status.','VIT Vellore, tentative: quotation status, budget and purchase route.','Brakes India: quotation status, budget and purchase route.']},
+  {s:'January journeys'},
+  {h:'Outstation visits | One objective each',p:['Thiruvananthapuram: NCESS, and IISER, whose purpose is not yet recorded.','CUTN: Dr Senthil Kumar and Ms Anjali Vijayan.','NIT Puducherry: soil column rework, the flume and the coconut plantation project.','CSIR-CECRI: settle the dynamic DAQ requirement.','Schwing Stetter: meet Chinraj’s team.','Voltas: follow up after the call with Manoj.']},
+  {s:'On hold'},
+  {h:'Postponed calls',p:['Dr Muddu Sekar, KHRI, VSSC, LPSC and IIST.']},
+  {h:'Royal Enfield | Little scope for now',p:['On 24 December, Ms Deepika said there is no current requirement. The visit was to the tank line fabrication department, where the scope is very limited.']},
+  {h:'IIT Dharwad | Closure not confirmed',p:['Tempos, POT138570, ₹1.16 L CM. The order went to NextGen, but it is not confirmed whether their purchase order was issued.']},
+  {s:'Editorial'},
+  {h:'Clear the desk before the road',p:['The local week is for the work that does not need travel: the LPSC costing sheet, the NIT Calicut purchase call, and the updates from the civil and service teams.','Each January visit should come back with one answer: the status, the budget or the purchase route.']}
+ ]
+}
+};
