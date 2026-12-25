@@ -212,7 +212,7 @@ const HD_EDITIONS={
 
 // ===== v100n: Hey Murph Magazine — one current issue, updated only when needed. Shown whenever the Magazine bookmark (section id 'daily') is opened, on any date. =====
 const HM_ISSUE={date:'Friday, 25 December 2026',foot:'25 Dec 2026'};
-const hmFoot=(sec,n)=>'<footer class="hm-foot"><span>'+sec+'</span><span>Hey Murph Daily</span><span>'+n+'</span></footer>';
+const hmFoot=(sec,n)=>'<footer class="hm-foot"><span>'+sec+'</span><span>Hey Murph Magazine</span><span>'+n+'</span></footer>';
 const hmNext=t=>'<p class="hm-next"><b><span class="hm-nx">→</span> Next move:</b> '+t+'</p>';
 const hmStory=(h,p,n)=>'<div class="hm-story"><h3>'+h+'</h3>'+p.map(x=>'<p>'+x+'</p>').join('')+(n?hmNext(n):'')+'</div>';
 const hmPanel=(cls,h,items)=>'<div class="hm-panel '+cls+'"><h3>'+h+'</h3><ul>'+items.map(x=>'<li>'+x+'</li>').join('')+'</ul></div>';
@@ -220,7 +220,7 @@ function hmPages(){
  const P=[];
  // Cover
  P.push('<div class="hm-cover-top"><span>Sales Pipeline Edition</span><span>Friday, 25 December 2026</span><span>For Kannan</span></div>'
- +'<div class="hm-mast">Hey Murph<br>Daily</div><div class="hm-tag">The journalist’s notebook, turned into a magazine. One item at a time.</div>'
+ +'<div class="hm-mast">Hey Murph<br>Magazine</div><div class="hm-tag">The journalist’s notebook, turned into a magazine. One item at a time.</div>'
  +'<div class="hm-teaser"><div class="hm-k">🎯 The lead</div><h2>One case, half the year</h2><p>LPSC Bangalore carries about <b>₹24 lakh CM</b> — roughly half the annual target. The revised quotation is in and the budget is available. The next move is internal: the costing sheet and a 5% discount.</p></div>'
  +'<div class="hm-teaser"><div class="hm-k">📊 The target</div><h2>₹48 lakh to chase, ₹58.85 lakh to chase it with</h2><p>Fourteen supporting cases across December, January and February stand behind the ₹48L CM target. The full table, with every POT.</p></div>'
  +'<div class="hm-teaser"><div class="hm-k">🛡️ Damage control</div><h2>The soil column that guards a pipeline</h2><p>At NIT Puducherry, a rework on last year’s apparatus now touches the flume setup and possibly the coconut plantation.</p></div>'
@@ -314,7 +314,7 @@ function hmPages(){
  +hmPanel('', '🚆 January journeys · one objective each', ['<b>Thiruvananthapuram:</b> NCESS, and IISER, whose purpose is not yet recorded.','<b>CUTN:</b> Dr Senthil Kumar and Ms Anjali Vijayan.','<b>NIT Puducherry:</b> soil column rework, the flume and the coconut plantation project.','<b>CSIR-CECRI:</b> settle the dynamic DAQ requirement.','<b>Schwing Stetter:</b> meet Chinraj’s team.','<b>Voltas:</b> follow up after the call with Manoj.'])
  +hmPanel('hm-dark', '❓ Open questions — unconfirmed, on the record', ['Which day of 28–31 December is the office day.','IISER, Thiruvananthapuram: the purpose of the visit is not yet recorded.','IIT Palakkad Hyprop 3: what “VAT value is still in our control” means is not yet confirmed.','NIT Puducherry: whether the coconut plantation (POT134441) is affected by the soil column rework.','ICAR CICR POT126682: sheet says Atmos 41 & ZL6 at ₹2,10,000; records say SPAD meter at ₹1.5L.','The sheet shows 14 supporting cases; Kannan’s “all 16” wording is not yet confirmed.','Schwing Stetter lead LEA351039: not confirmed as Chinraj’s team.'])
  +'<p class="hm-src">Hey Murph Magazine is maintained by Murph for Kannan and updated when needed. Only what Kannan has said, or what is recorded in the PO funnel, goes in. Current issue: Friday, 25 December 2026.</p>');
- const secs=['Hey Murph Daily','Editor’s note','The lead','The target','The target','Field reports','Pipeline watch','Pipeline watch','Damage control','Next week'];
+ const secs=['Hey Murph Magazine','Editor’s note','The lead','The target','The target','Field reports','Pipeline watch','Pipeline watch','Damage control','Next week'];
  return P.map((h,i)=>({h,sec:secs[i]}));
 }
 function hmPaginate(host){
