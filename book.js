@@ -381,7 +381,7 @@ const bPageCount=()=>bs.sec==='daily'?hdCount():bs.sec==='tk'?BKTP.length:bs.sec
 function bCanNav(dir){if(bs.sec==='day'||bs.sec==='mp'||bs.sec==='month')return true;if(bs.sec!=='tk'&&bs.sec!=='cu'&&bs.sec!=='jr'&&bs.sec!=='daily')return false;const k=+bs.key||0;
  if(!bSpread()){const pn=2*k+(bs.side==='R'?1:0)+dir;return pn>=0&&pn<bPageCount()}const N=Math.ceil(bPageCount()/2);return k+dir>=0&&k+dir<N}
 const bDivI=s=>({day:0,month:0,mp:.5,jr:.7,daily:.8,tk:1,cu:2,settings:3})[s]??1;
-function bPageLab(side){if(bs.sec==='daily'){const q=2*(+bs.key||0)+(side==='R'?1:0);return q<hdCount()?'Hey Murph Daily · p.'+(q+1):''}const k=+bs.key||0,pn=2*k+(side==='R'?1:0);if(bs.sec==='tk'){const P=BKTP[pn];return P?P.n:''}if(bs.sec==='jr')return pn<bJrCount()?'Journal · p.'+(pn+1):'';if(bs.sec==='cu')return pn<bCuPages()?'Customer Universe · p.'+(pn+1):'';return''}
+function bPageLab(side){if(bs.sec==='daily'){const q=2*(+bs.key||0)+(side==='R'?1:0);return q<hdCount()?'Hey Murph Magazine · p.'+(q+1):''}const k=+bs.key||0,pn=2*k+(side==='R'?1:0);if(bs.sec==='tk'){const P=BKTP[pn];return P?P.n:''}if(bs.sec==='jr')return pn<bJrCount()?'Journal · p.'+(pn+1):'';if(bs.sec==='cu')return pn<bCuPages()?'Customer Universe · p.'+(pn+1):'';return''}
 // ---------- Settings ----------
 function bkSettings(){const sl=($('#syncLine')||{}).textContent||'Sync status unknown';
  const hd=`<div class="b-hd"><div class="b-title">Settings<small>Hey Murph · ${typeof APPV!=='undefined'?APPV:''}</small></div></div>`;
@@ -400,7 +400,7 @@ function bSpreadOf(){const s=bs;
  if(s.sec==='cu'){s.key=Math.max(0,Math.min(bCuSpreads()-1,+s.key||0));return bCuSpread(s.key)}
  if(s.sec!=='tk'){const m={del:7,pay:8}[s.sec];s.sec='tk';s.key=m!=null?Math.floor(m/2):0;s.side=m!=null&&m%2?'R':'L'}
  s.key=Math.max(0,Math.min(BKTN-1,+s.key||0));return bTkSpread(s.key)}
-function bLabel(n){if(!n)return'';if(n.sec==='day')return n.key===today()?'Today':bShort(n.key);if(n.sec==='mp')return'Murph page';if(n.sec==='jr')return'Journal';if(n.sec==='daily')return'Hey Murph Daily';if(n.sec==='month')return'Calendar';if(n.sec==='tk')return'Tasks';if(n.sec==='cu')return'Customer Universe';return n.sec==='settings'?'Settings':''}
+function bLabel(n){if(!n)return'';if(n.sec==='day')return n.key===today()?'Today':bShort(n.key);if(n.sec==='mp')return'Murph page';if(n.sec==='jr')return'Journal';if(n.sec==='daily')return'Hey Murph Magazine';if(n.sec==='month')return'Calendar';if(n.sec==='tk')return'Tasks';if(n.sec==='cu')return'Customer Universe';return n.sec==='settings'?'Settings':''}
 function bDayLab(D){const t=today();if(D===t)return'Today';if(D===bAdd(t,-1))return'Yesterday';if(D===bAdd(t,1))return'Tomorrow';return bShort(D)}
 function bFeet(ph){const todayB='<span class="b-pgn b-back" data-btoday="1">← Back to today</span>';
  const pgn=(attr,lab,off)=>`<span class="b-pgn${off?' off':''}" ${attr}>${lab}</span>`;
@@ -419,7 +419,7 @@ function bFeet(ph){const todayB='<span class="b-pgn b-back" data-btoday="1">← 
         R:`<div class="b-ft"><span class="b-pgn off"></span>${fo(lab)}${todayB}</div>`}}
 let bkRib=false;
 function bTabs(ph){const act=bs.sec==='tk'?'tk'+(2*(+bs.key||0)+(ph&&bs.side==='R'?1:0)):bs.sec;
- const R=[['day','Calendar','Cal','#ffb3a6','dv'],['month','Month','Month','#a9d4f5',''],['mp','Murph page','Murph','#c8b6ff','dv'],['jr','Journal','Jrnl','#bfe6f2',''],['daily','Daily','Daily','#f4efe3',''],...BKTP.map((P,i)=>['tk'+i,P.n.replace('Preventive Damage Control','PDC').replace('Damage Control','DC'),P.k,P.tc,i===0?'dv':'']),['cu','Customer Universe','Cust','#7fd3c4','dv'],['settings','Settings','⚙','#1e2a5a','']];
+ const R=[['day','Calendar','Cal','#ffb3a6','dv'],['month','Month','Month','#a9d4f5',''],['mp','Murph page','Murph','#c8b6ff','dv'],['jr','Journal','Jrnl','#bfe6f2',''],['daily','Magazine','Magazine','#f4efe3',''],...BKTP.map((P,i)=>['tk'+i,P.n.replace('Preventive Damage Control','PDC').replace('Damage Control','DC'),P.k,P.tc,i===0?'dv':'']),['cu','Customer Universe','Cust','#7fd3c4','dv'],['settings','Settings','⚙','#1e2a5a','']];
  const ver=typeof APPV!=='undefined'?APPV:'';
  return`<button type="button" class="b-ref" data-bkref="1" title="Refresh: sync from Dropbox, and update the app if a new version is waiting">↻ <span class="b-ref-lab">Refresh</span> <small>${esc(ver)}</small></button>
  <button type="button" class="b-rib${bkRib?' on':''}" data-bkrib="1" aria-label="Bookmarks" title="Bookmarks">🔖</button>

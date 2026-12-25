@@ -47,3 +47,75 @@
 .hd-note{font-size:13px!important;font-style:italic}
 .hd-mission{margin-top:6px}
 .hd-deck p{margin:0 0 8px}
+
+/* ===== v100n: Hey Murph Magazine (current issue, updated only when needed) ===== */
+@font-face{font-family:'HmNotoSerif';src:url('fonts/NotoSerif-latin.woff2') format('woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:'HmNotoSans';src:url('fonts/NotoSans-latin.woff2') format('woff2');font-weight:100 900;font-display:swap}
+#book .b-pg:has(.hm-paper){background:#f7f2e7}
+#book .b-pg > .b-in:has(.hm-paper){background:#f7f2e7}
+#book .b-pg:has(.hm-paper) .b-ft{background:#f7f2e7}
+.hm-paper{background:#f7f2e7;color:#1d1a15;font-family:'HmNotoSerif','Noto Serif',Georgia,serif;padding:22px 20px 10px 22px}
+.hd-spread .hm-paper{padding:26px 32px 14px}
+.hm-paper h1,.hm-paper h2,.hm-paper h3{font-family:'HmNotoSerif','Noto Serif',Georgia,serif;color:#1d1a15}
+.hm-body{font-size:16px;line-height:1.45}
+.hm-blk>*{margin-top:0}
+.hm-paper h1{font-weight:700;font-size:31px;line-height:1.12;margin:8px 0 12px;letter-spacing:-.3px}
+.hm-paper h2{font-weight:700;font-size:22px;line-height:1.15;margin:4px 0 6px}
+.hm-h2{margin-top:18px!important}
+.hm-paper p{font-size:16px;line-height:1.46;margin:0 0 11px}
+.hm-k{font-family:'HmNotoSans','Noto Sans',sans-serif;font-weight:700;font-size:11.5px;letter-spacing:2.2px;text-transform:uppercase;color:#9a3b26}
+.hm-top{padding-top:6px;border-top:3px solid #1d1a15;padding-top:10px}
+.hm-blk:first-child .hm-top{margin-top:0}
+.hm-deck{font-size:14px;color:#6b6252;margin:0 0 12px;padding-bottom:10px;border-bottom:3px solid #9a3b26}
+.hm-src{font-size:13px!important;line-height:1.45!important;color:#6b6252;margin-top:12px!important}
+.hm-nx{color:#9a3b26;font-weight:700}
+.hm-next{margin-top:2px}
+.hm-next b{color:#9a3b26}
+/* cover */
+.hm-cover-top{display:flex;justify-content:space-between;gap:6px;font-family:'HmNotoSans','Noto Sans',sans-serif;font-size:10px;letter-spacing:1.8px;text-transform:uppercase;padding-top:4px}
+.hm-mast{text-align:center;font-weight:900;font-size:62px;line-height:.92;letter-spacing:-1px;margin:18px 0 10px}
+.hm-tag{text-align:center;font-size:13.5px;color:#6b6252;margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid #b8ab93}
+.hm-teaser{padding:10px 0 11px;border-bottom:1px solid #b8ab93}
+.hm-teaser h2{font-size:22px}
+.hm-teaser p{font-size:15px;margin:0}
+/* big stat */
+.hm-big{text-align:center;margin:16px 0 12px;padding:12px 0 10px;border-top:1px solid #b8ab93;border-bottom:1px solid #b8ab93}
+.hm-big .n{font-weight:700;color:#9a3b26;font-size:38px;line-height:1}
+.hm-big .c{font-family:'HmNotoSans','Noto Sans',sans-serif;font-size:10.5px;letter-spacing:1.8px;text-transform:uppercase;margin-top:7px}
+.hm-rustline{border-top:3px solid #9a3b26;border-bottom:1px solid #b8ab93}
+/* panels */
+.hm-panel{background:#efe6d4;border:1px solid #cbbe9f;padding:13px 16px 11px;margin:14px 0 4px}
+.hm-panel h3{font-size:18px;margin:0 0 7px;font-weight:700}
+.hm-panel ul{margin:0;padding:0 0 0 18px}
+.hm-panel li{font-size:14.5px;line-height:1.4;margin:0 0 5px}
+.hm-panel li:last-child{margin-bottom:0}
+.hm-dark{background:#1d1a15;color:#f6f1e7;border-color:#1d1a15}
+.hm-dark h3{color:#f6f1e7}
+/* stats row */
+.hm-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 14px}
+.hm-stats>div{border:1px solid #cbbe9f;background:#efe6d4;text-align:center;padding:9px 6px 8px}
+.hm-stats .n{font-weight:700;color:#9a3b26;font-size:24px;line-height:1}
+.hm-stats .c{font-family:'HmNotoSans','Noto Sans',sans-serif;font-size:10px;letter-spacing:1.4px;text-transform:uppercase;margin-top:5px}
+.hm-stats3{grid-template-columns:1fr}
+.hm-stats3 .n{font-size:20px}
+/* table as rows */
+.hm-mon{font-family:'HmNotoSans','Noto Sans',sans-serif;font-weight:700;font-size:11.5px;letter-spacing:2.2px;text-transform:uppercase;color:#9a3b26;border-bottom:2px solid #1d1a15;padding:8px 0 4px}
+.hm-row{border-bottom:1px solid #cbbe9f;padding:7px 0 7px}
+.hm-row-h{font-size:15.5px;line-height:1.3}
+.hm-no{display:inline-block;min-width:22px;color:#9a3b26;font-weight:700}
+.hm-row-m{display:flex;gap:12px;font-family:'HmNotoSans','Noto Sans',sans-serif;font-size:12.5px;margin:2px 0 2px 22px}
+.hm-row-m span:nth-child(2){color:#9a3b26}
+.hm-row-n{font-size:13.5px;line-height:1.35;color:#3d372c;margin-left:22px}
+.hm-tot{background:#efe6d4;padding-left:6px;padding-right:6px}
+.hm-tot .hm-row-m{margin-left:0}
+/* stories */
+.hm-story{padding:10px 0 4px;border-top:1px solid #cbbe9f}
+.hm-blk:first-child .hm-story{border-top:0;padding-top:4px}
+.hm-story h3{font-weight:700;font-size:20px;line-height:1.18;margin:2px 0 5px}
+.hm-story p{font-size:15.5px}
+.hm-badge{display:inline-block;background:#9a3b26;color:#fff;font-family:'HmNotoSans','Noto Sans',sans-serif;font-weight:700;font-size:10.5px;letter-spacing:1.8px;text-transform:uppercase;padding:3px 8px 2px;margin-bottom:4px}
+.hm-foot{border-top:1px solid #b8ab93;margin-top:8px;padding-top:6px;display:flex;justify-content:space-between;gap:8px;font-family:'HmNotoSans','Noto Sans',sans-serif;font-size:10px;letter-spacing:1.8px;text-transform:uppercase;color:#6b6252}
+.hm-paper .hm-panel li{background:transparent!important;border:0!important;border-radius:0!important;padding:0!important;margin:0 0 5px!important;display:list-item!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;overflow:visible!important;box-shadow:none!important;color:inherit;min-height:0!important}
+.hm-paper .hm-panel li:before{display:none!important}
+.hm-paper .hm-panel li:last-child{margin-bottom:0!important}
+.hm-paper .hm-panel ul{list-style:disc;padding-left:18px}
