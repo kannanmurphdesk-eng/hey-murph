@@ -208,7 +208,17 @@ function bApplyDoneAll(){const L=bMd().done;if(!Array.isArray(L)||!L.length||!wi
   if(!arr.some(e=>e&&typeof e==='object'&&!e.done&&bNorm(e.t)===nt))continue;
   bPut(D,x=>{x[sec]=(x[sec]||[]).map(e=>e&&typeof e==='object'&&bNorm(e.t)===nt?Object.assign({},e,{done:true}):e);x.mx=Object.assign({},x.mx,{[mid]:{done:1,ts:Date.now(),auto:1}})});ch=true}
  return ch}
-window.addEventListener('hm-synced',()=>{try{bApplyDoneAll();if(typeof view!=='undefined'&&view==='book'&&!bkBusy)renderBook(true)}catch(e){console.warn('murph done',e)}}); // v100i: always redraw after a sync so month counts and day types reflect synced data
+// v100q: the two 28 Dec 2026 notes were saved in the older journal store, which the day-page Journal does not show. Place them on that day's Journal.
+function bPlaceDayJournal(){if(typeof J==='undefined'||typeof META==='undefined')return false;
+ const want=[{id:'murph-j-20261228-visit-lt-flender',D:'2026-12-28'},{id:'murph-j-20261228-cutn-senthil',D:'2026-12-28'}];
+ const d=bD();let ch=false;
+ for(const w of want){const src=(J||[]).find(x=>x&&x.id===w.id&&!x.deleted);if(!src||!String(src.text||'').trim())continue;
+  const day=d[w.D]||{},jl=bJRaw(day.jl);if(jl.some(e=>e.id===w.id))continue;
+  const copy=JSON.parse(JSON.stringify(day));copy.jl=jl;copy.jl.push({id:w.id,t:String(src.text).trim(),at:bIsoIST(src.created||Date.now())});
+  const now=Date.now();copy.updatedAt=now;d[w.D]=copy;ch=true}
+ if(ch){META.book.updatedAt=Date.now();META.updatedAt=Date.now();msave()}
+ return ch}
+window.addEventListener('hm-synced',()=>{try{bPlaceDayJournal();bApplyDoneAll();if(typeof view!=='undefined'&&view==='book'&&!bkBusy)renderBook(true)}catch(e){console.warn('murph done',e)}}); // v100i: always redraw after a sync so month counts and day types reflect synced data
 function bMp(D){bMpPing();const t=today(),dd=bGet(D),M=bMd(),md=(M.days||{})[D]||{},ak=(M.acks||{})[D],mx=dd.mx||{};
  const rel=D===t?'Today':D===bAdd(t,-1)?'Yesterday':D===bAdd(t,1)?'Tomorrow':'';
  const hd=`<div class="b-hd"><div class="b-title">Murph page<small>Hey Murph · the bridge between Kannan and Murph</small></div><div class="b-date"><span>Date:</span> <b>${bLong(D)}</b>${rel?`<span class="b-rel" data-brel="${rel}">${rel}</span>`:''}${D!==t?'<button type="button" class="b-today" data-btoday="1">← Back to today</button>':''}${bEdAllBtn()}<br>${bGotoCtrl()}${bDots(D)}</div></div>`;
@@ -891,3 +901,5 @@ function bEdSave(){if(!bEdCur)return;const d=bEdCur.d,v=bEdVals(),D=d.D,t=String
    break}
  }
  toast('Saved');bEdClose()}
+
+setTimeout(()=>{try{if(bPlaceDayJournal()&&typeof view!=='undefined'&&view==='book'&&!bkBusy)renderBook(true)}catch(e){console.warn('day journal',e)}},0);
