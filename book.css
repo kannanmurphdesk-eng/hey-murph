@@ -517,3 +517,6 @@ dialog.b-eddlg textarea{resize:vertical;min-height:90px}
 dialog.b-eddlg .b-edn{font:400 12px var(--ui);opacity:.7;margin:6px 0}
 dialog.b-eddlg .b-edb{display:flex;justify-content:flex-end;gap:10px;margin-top:8px}
 dialog.b-eddlg .b-edb button{padding:9px 18px;border-radius:10px;font:600 15px var(--ui)}
+
+/* v100p: a ticked Inbox item stays visible with its tick and struck-through text */
+.b-inbox .b-ilist li.dn .t{text-decoration:line-through;opacity:.62}

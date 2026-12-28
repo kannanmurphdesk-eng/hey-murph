@@ -105,6 +105,7 @@ function bJournalBody(D,dd){const ed=bIsEd('jnl');let h='';
  return h}
 // Inbox: backlog = unticked lines on earlier day pages (same sources as the Murph page carry-over). Journal entries and visits are never in it.
 const BINB=[['tdy',"Today's tasks"],['pri','Top 3'],['calls','Calls and emails'],['pend','Pending']];
+function bInbKept(D){const a=(bGet(D)||{}).inb;return Array.isArray(a)?a.filter(e=>e&&typeof e==='object'&&String(e.t||'').trim()):[]}
 function bBacklog(D){if(D!==today())return []; // v100j: backlogs are fetched only for today, never for past or future day pages
  const all=bD(),days=Object.keys(all).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&k<=D).sort(),lo=bAdd(D,-30),open=[],doneAt={},mine=new Set();
  const dn=(t,dt)=>{const n=bNorm(t);if(n&&dt>(doneAt[n]||''))doneAt[n]=dt};
@@ -116,19 +117,57 @@ function bBacklog(D){if(D!==today())return []; // v100j: backlogs are fetched on
    tm.forEach((t,i)=>{const y=yt[i],d=!!(y&&typeof y==='object'?y.done:y);if(d)dn(t,nx);else if(k<D&&k>=lo)open.push({k:'y',src:k,i,sec:'Notes for tomorrow',t})})}}
  const seen=new Set(),out=[];
  open.sort((a,b)=>a.src.localeCompare(b.src)).forEach(it=>{const n=bNorm(it.t);if(seen.has(n)||mine.has(n)||(doneAt[n]&&doneAt[n]>=it.src))return;seen.add(n);out.push(it)});
+ // v100p: an item ticked in today's Inbox stays on the list with its tick, so the tick can be seen and undone. It leaves the Inbox from the next day.
+ const kept=bInbKept(D).map(e=>({k:e.k==='y'?'y':'l',src:e.src,f:e.f||'',i:+e.i||0,sec:e.sec||'',t:String(e.t).trim(),ck:true})).filter(it=>/^\d{4}-\d{2}-\d{2}$/.test(it.src)&&it.src<D&&it.src>=lo);
+ kept.forEach(it=>{const n=bNorm(it.t);if(!n||seen.has(n)||out.some(o=>bNorm(o.t)===n))return;seen.add(n);out.push(it)});
+ out.sort((a,b)=>a.src.localeCompare(b.src)||((a.i||0)-(b.i||0)));
  return out}
-function bInbox(D){const L=bBacklog(D),body=L.length?`<ul class="b-ilist">${L.map(it=>`<li><label><input type="checkbox" class="b-ick" data-binb="${it.k}|${it.src}|${it.f||''}|${it.i}|${esc(it.t)}" aria-label="Done"><span class="t">${esc(it.t)}</span><small class="b-ifrom">from ${esc(bShort(it.src))}</small></label></li>`).join('')}</ul>`:`<div class="b-empty">Inbox is clear — no backlog.</div>`;
- return bCard('b-inbox',`Inbox${L.length?` <em>${L.length} backlog</em>`:''}`,body,false,'')}
+function bInbox(D){const L=bBacklog(D),openN=L.filter(it=>!it.ck).length,body=L.length?`<ul class="b-ilist">${L.map(it=>`<li class="${it.ck?'dn':''}"><label><input type="checkbox" class="b-ick" data-binb="${it.k}|${it.src}|${it.f||''}|${it.i}|${esc(it.t)}"${it.ck?' checked':''} aria-label="${it.ck?'Undo':'Done'}"><span class="t">${esc(it.t)}</span><small class="b-ifrom">from ${esc(bShort(it.src))}</small></label></li>`).join('')}</ul>`:`<div class="b-empty">Inbox is clear — no backlog.</div>`;
+ return bCard('b-inbox',`Inbox${openN?` <em>${openN} backlog</em>`:''}`,body,false,'')}
 // v100i: tick = mark the source line done. The row carries its source day/section/index AND its text: if the index no longer holds that text
 // (list edited meanwhile), the line is found by its text; every earlier-day copy of the same text is ticked too, so the row cannot stay behind.
 function bInboxTick(s){const p=s.split('|'),k=p[0],src=p[1],f=p[2],n=+p[3],txt=p.slice(4).join('|'),nt=bNorm(txt);
- const mark=(day,sec,i)=>{const a=bGet(day)[sec];if(!Array.isArray(a))return false;let j=-1;
-  if(a[i]&&typeof a[i]==='object'&&bNorm(a[i].t)===nt)j=i;else j=a.findIndex(e=>e&&typeof e==='object'&&bNorm(e.t)===nt&&!e.done);
-  if(j<0)return false;if(sec==='pri')bPriPut(day,j,{done:true});else bListPut(day,sec,j,{done:true});return true};
- if(k==='y'){const nx=bAdd(src,1),cnt=bTmrLines(bGet(src).tmr).length;bPut(nx,x=>{const a=Array.from({length:cnt},(_,j)=>!!(Array.isArray(x.yt)?(x.yt[j]&&typeof x.yt[j]==='object'?x.yt[j].done:x.yt[j]):0));a[n]=true;x.yt=a})}
- else mark(src,f,n);
- // same text still open on another earlier day: tick those copies as well
- if(nt){const D=bs.sec==='day'?bs.key:today();Object.keys(bD()).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&d<D).forEach(d=>{BINB.forEach(([sec])=>{const a=bGet(d)[sec];if(!Array.isArray(a))return;a.forEach((e,j)=>{if(e&&typeof e==='object'&&!e.done&&bNorm(e.t)===nt){if(sec==='pri')bPriPut(d,j,{done:true});else bListPut(d,sec,j,{done:true})}})})})}
+ const D=today(),kept=bInbKept(D),already=kept.some(e=>bNorm(e.t)===nt);
+ const mark=(day,sec,i,on)=>{const a=bGet(day)[sec];if(!Array.isArray(a))return false;let j=-1;
+  if(a[i]&&typeof a[i]==='object'&&bNorm(a[i].t)===nt)j=i;else j=a.findIndex(e=>e&&typeof e==='object'&&bNorm(e.t)===nt&&!!e.done!==on);
+  if(j<0)return false;if(sec==='pri')bPriPut(day,j,{done:on});else bListPut(day,sec,j,{done:on});return true};
+ const setY=(on)=>{const nx=bAdd(src,1),cnt=bTmrLines(bGet(src).tmr).length;bPut(nx,x=>{const a=Array.from({length:cnt},(_,j)=>!!(Array.isArray(x.yt)?(x.yt[j]&&typeof x.yt[j]==='object'?x.yt[j].done:x.yt[j]):0));a[n]=on;x.yt=a})};
+ if(already){
+  // v100p: ticking a kept row again undoes it, and the item returns to the open backlog
+  if(k==='y')setY(false);else mark(src,f,n,false);
+  if(nt){
+   Object.keys(bD()).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&d<D).forEach(d=>{
+    BINB.forEach(([sec])=>{
+     const a=bGet(d)[sec];
+     if(!Array.isArray(a))return;
+     a.forEach((e,j)=>{
+      if(e&&typeof e==='object'&&e.done&&bNorm(e.t)===nt){
+       if(sec==='pri')bPriPut(d,j,{done:false});else bListPut(d,sec,j,{done:false});
+      }
+     });
+    });
+   });
+   Object.keys(bD()).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&d<D).forEach(d=>{
+    const tm=bTmrLines(bGet(d).tmr);
+    if(!tm.length)return;
+    const nx=bAdd(d,1);
+    tm.forEach((t,i)=>{
+     if(bNorm(t)!==nt)return;
+     bPut(nx,x=>{
+      const a=Array.from({length:tm.length},(_,j)=>!!(Array.isArray(x.yt)?(x.yt[j]&&typeof x.yt[j]==='object'?x.yt[j].done:x.yt[j]):0));
+      a[i]=false;x.yt=a;
+     });
+    });
+   });
+  }
+  bPut(D,x=>{x.inb=bInbKept(D).filter(e=>bNorm(e.t)!==nt)});
+ }else{
+  if(k==='y')setY(true);else mark(src,f,n,true);
+  // same text still open on another earlier day: tick those copies as well
+  if(nt){Object.keys(bD()).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&d<D).forEach(d=>{BINB.forEach(([sec])=>{const a=bGet(d)[sec];if(!Array.isArray(a))return;a.forEach((e,j)=>{if(e&&typeof e==='object'&&!e.done&&bNorm(e.t)===nt){if(sec==='pri')bPriPut(d,j,{done:true});else bListPut(d,sec,j,{done:true})}})})})}
+  bPut(D,x=>{const a=bInbKept(D).filter(e=>bNorm(e.t)!==nt);a.push({k,src,f:f||'',i:n,t:txt});x.inb=a});
+ }
+ const ae=document.activeElement;if(ae&&ae.matches&&ae.matches('input.b-ick'))ae.blur(); // v100p: the checkbox keeps focus, and a redraw is skipped while a book field is focused
 }
 // Journal page: every day's entries, newest first, grouped by date (reads the same d[date].jl entries as the day pages)
 function bJrRows(){const all=bD(),rows=[];let n=0;
@@ -619,7 +658,7 @@ bk.addEventListener('click',e=>{const q=s=>e.target.closest(s),D=bKeyOf(e.target
  if(b=q('[data-bcu]')){const V=window.HMVault;if(V&&V.open)V.open(b.dataset.bcu);return}
  if(b=q('[data-bcupg]')){const pn=+b.dataset.bcupg;return bGo('cu',Math.floor(pn/2),bSpread()?'L':(pn%2?'R':'L'))}
  if(b=q('[data-bcuact]')){const V=window.HMVault||{},a=b.dataset.bcuact;if(a==='connect'&&V.connect)V.connect();else if(a==='refresh'&&V.refresh){toast('Refreshing the customer list…');Promise.resolve(V.refresh()).then(bRedraw)}else if(a==='home'&&V.home)V.home();else bkGoCust();return}
- if(!b&&e.target.closest('.b-ilist label')){const lb=e.target.closest('.b-ilist label'),ci=lb.querySelector('input[data-binb]');if(ci){bInboxTick(ci.dataset.binb);return bRedraw()}}
+ if(!b&&e.target.closest('.b-ilist label')){const lb=e.target.closest('.b-ilist label'),ci=lb.querySelector('input[data-binb]');if(ci){e.preventDefault();bInboxTick(ci.dataset.binb);return bRedraw()}}
  if(b=q('[data-binb]')){bInboxTick(b.dataset.binb);return bRedraw()}
  if(b=q('[data-bmx]')){const id=b.dataset.bmx,D=bs.key;bPut(D,x=>{x.mx=Object.assign({},x.mx);const c=x.mx[id]||{};x.mx[id]=c.done?{ts:Date.now()}:{done:1,ts:Date.now()}});return bRedraw()}
  if(b=q('[data-bmxc]')){const id=b.dataset.bmxc,D=bs.key;bPut(D,x=>{x.mx=Object.assign({},x.mx);x.mx[id]={clr:1,ts:Date.now()}});return bRedraw()}
