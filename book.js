@@ -209,13 +209,14 @@ function bApplyDoneAll(){const L=bMd().done;if(!Array.isArray(L)||!L.length||!wi
   bPut(D,x=>{x[sec]=(x[sec]||[]).map(e=>e&&typeof e==='object'&&bNorm(e.t)===nt?Object.assign({},e,{done:true}):e);x.mx=Object.assign({},x.mx,{[mid]:{done:1,ts:Date.now(),auto:1}})});ch=true}
  return ch}
 // v100q: the two 28 Dec 2026 notes were saved in the older journal store, which the day-page Journal does not show. Place them on that day's Journal.
-function bPlaceDayJournal(){if(typeof J==='undefined'||typeof META==='undefined')return false;
- const want=[{id:'murph-j-20261228-visit-lt-flender',D:'2026-12-28'},{id:'murph-j-20261228-cutn-senthil',D:'2026-12-28'}];
- const d=bD();let ch=false;
- for(const w of want){const src=(J||[]).find(x=>x&&x.id===w.id&&!x.deleted);if(!src||!String(src.text||'').trim())continue;
-  const day=d[w.D]||{},jl=bJRaw(day.jl);if(jl.some(e=>e.id===w.id))continue;
-  const copy=JSON.parse(JSON.stringify(day));copy.jl=jl;copy.jl.push({id:w.id,t:String(src.text).trim(),at:bIsoIST(src.created||Date.now())});
-  const now=Date.now();copy.updatedAt=now;d[w.D]=copy;ch=true}
+function bPlaceDayJournal(){if(typeof J==='undefined'||typeof META==='undefined')return false; // v100r: every Murph journal note (id murph-j-*) shows on its day's Journal, once
+ const d=bD();let ch=false;const cut=Date.parse('2026-12-27T00:00:00+05:30');
+ for(const src of (J||[])){if(!src||src.deleted||!/^murph-j-/.test(String(src.id||''))||!String(src.text||'').trim())continue;
+  const cr=+src.created||Date.parse(src.created)||0;if(!cr||cr<cut)continue;
+  const D=new Date(cr+19800000).toISOString().slice(0,10);
+  const day=d[D]||{},jl=bJRaw(day.jl),jp=Array.isArray(day.jp)?day.jp:[];if(jl.some(e=>e.id===src.id)||jp.includes(src.id))continue;
+  const copy=JSON.parse(JSON.stringify(day));copy.jl=jl;copy.jl.push({id:src.id,t:String(src.text).trim(),at:bIsoIST(cr)});copy.jp=jp.concat(src.id);
+  copy.updatedAt=Date.now();d[D]=copy;ch=true}
  if(ch){META.book.updatedAt=Date.now();META.updatedAt=Date.now();msave()}
  return ch}
 window.addEventListener('hm-synced',()=>{try{bPlaceDayJournal();bApplyDoneAll();if(typeof view!=='undefined'&&view==='book'&&!bkBusy)renderBook(true)}catch(e){console.warn('murph done',e)}}); // v100i: always redraw after a sync so month counts and day types reflect synced data
