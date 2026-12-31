@@ -29,7 +29,17 @@ function mergeHabits(l,r){if(!r||!Array.isArray(r.habits))return l;if(!l||!Array
 function mergeObj(l,r){if(!r)return l;if(!l)return r;return(r.updatedAt||0)>(l.updatedAt||0)?r:l}
 // v91: meta merges as a whole (newest wins) but meta.importantDates keeps its own newest copy.
 function mergeMeta(l,r){let m=mergeObj(l,r);if(!m)return m;const a=l&&l.importantDates,b=r&&r.importantDates;const n=!a?b:!b?a:((b.updatedAt||0)>(a.updatedAt||0)?b:a);if(n&&m.importantDates!==n)m=Object.assign({},m,{importantDates:n});
- const bk=mergeBook(l&&l.book,r&&r.book);if(bk&&m.book!==bk)m=Object.assign({},m,{book:bk});return m}
+ const bk=mergeBook(l&&l.book,r&&r.book);if(bk&&m.book!==bk)m=Object.assign({},m,{book:bk});return mergeMetaCU(l,r,m)}
+// v100s: meta.cu = Customer Universe department mapping {orgs:{orgId:{id,name,vault,aliases,notes,depts:{deptId:{...}},updatedAt,deleted}}}.
+// Organisations merge by id and, inside each, departments merge by id; newest updatedAt wins per record, so a department added on one device is never lost by another.
+function mergeCU(a,b){if(!a||!a.orgs)return b&&b.orgs?b:a;if(!b||!b.orgs)return a;const orgs={};
+ for(const k of new Set([...Object.keys(a.orgs),...Object.keys(b.orgs)])){const x=a.orgs[k],y=b.orgs[k];
+  if(!x||!y){orgs[k]=x||y;continue}
+  const w=(y.updatedAt||0)>(x.updatedAt||0)?y:x,depts={},xd=x.depts||{},yd=y.depts||{};
+  for(const j of new Set([...Object.keys(xd),...Object.keys(yd)])){const p=xd[j],q=yd[j];depts[j]=!p?q:!q?p:((q.updatedAt||0)>(p.updatedAt||0)?q:p)}
+  orgs[k]=Object.assign({},w,{depts})}
+ return{orgs,updatedAt:Math.max(a.updatedAt||0,b.updatedAt||0)}}
+function mergeMetaCU(l,r,m){const cu=mergeCU(l&&l.cu,r&&r.cu);return cu&&m&&m.cu!==cu?Object.assign({},m,{cu}):m}
 // v97: meta.book.d holds journal-book day/month entries keyed YYYY-MM-DD / YYYY-MM; each key merges on its own updatedAt (newest wins).
 // v100g: day entries merge newest-wins, but journal entries (jl) from both copies are kept (union by id; the later-edited text wins per id).
 function mergeDay(x,y){const w=(y.updatedAt||0)>(x.updatedAt||0)?y:x,l=w===x?y:x;
@@ -50,7 +60,7 @@ function mergeDoc(L,R){R=R||{};const items=mergeList(L.items,R.items),journal=me
  const ts=[...items,...journal,...flow,...businessJournal].map(x=>x.updatedAt||0).concat((habits&&habits.updatedAt)||0,(meta&&meta.updatedAt)||0,R.updatedAt||0,L.updatedAt||0);
  return{app:'hey-murph',version:2,updatedAt:Math.max(...ts),items,habits,journal,flow,meta:meta||{lastReviewAt:0,updatedAt:0},businessJournal}}
 function sameDoc(a,b){if(!a||!b)return false;const sig=l=>JSON.stringify((l||[]).map(x=>[x.id,x.updatedAt||0,!!x.deleted]).sort());
- return sig(a.items)===sig(b.items)&&sig(a.journal)===sig(b.journal)&&sig(a.flow)===sig(b.flow)&&JSON.stringify(a.habits||{})===JSON.stringify(b.habits||{})&&((a.meta||{}).updatedAt||0)===((b.meta||{}).updatedAt||0)&&JSON.stringify((a.meta||{}).importantDates||null)===JSON.stringify((b.meta||{}).importantDates||null)&&JSON.stringify((a.meta||{}).book||null)===JSON.stringify((b.meta||{}).book||null)&&sig(a.businessJournal)===sig(b.businessJournal)}
+ return sig(a.items)===sig(b.items)&&sig(a.journal)===sig(b.journal)&&sig(a.flow)===sig(b.flow)&&JSON.stringify(a.habits||{})===JSON.stringify(b.habits||{})&&((a.meta||{}).updatedAt||0)===((b.meta||{}).updatedAt||0)&&JSON.stringify((a.meta||{}).importantDates||null)===JSON.stringify((b.meta||{}).importantDates||null)&&JSON.stringify((a.meta||{}).book||null)===JSON.stringify((b.meta||{}).book||null)&&JSON.stringify((a.meta||{}).cu||null)===JSON.stringify((b.meta||{}).cu||null)&&sig(a.businessJournal)===sig(b.businessJournal)}
 // Murph notes (v100d): immutable files written by Murph into /murph-notes; merged additively, never deleted.
 function textHash(s){s=String(s||'').replace(/\r\n?/g,'\n').trim();let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0}return h.toString(16).padStart(8,'0')}
 function mergeMurph(c,doc){let ch=false;if(!c||!doc||typeof doc!=='object')return ch;c.days=c.days||{};c.acks=c.acks||{};
@@ -66,5 +76,5 @@ function mergeMurph(c,doc){let ch=false;if(!c||!doc||typeof doc!=='object')retur
  const A=doc.acks&&typeof doc.acks==='object'?doc.acks:{};
  for(const k of Object.keys(A)){const a=A[k];if(a&&typeof a.h==='string'&&(!c.acks[k]||(+a.ts||0)>(+c.acks[k].ts||0))){c.acks[k]={h:a.h,ts:+a.ts||0};ch=true}}
  return ch}
-const api={textHash,mergeMurph,mergeMeta,mergeBook,mergeHabits,sameDoc,hashOf,stampList,stampObj,mergeList,mergeObj,normBiz,bjHash,mergeDoc,withTombs,split};
+const api={textHash,mergeMurph,mergeMeta,mergeCU,mergeBook,mergeHabits,sameDoc,hashOf,stampList,stampObj,mergeList,mergeObj,normBiz,bjHash,mergeDoc,withTombs,split};
 if(typeof module!=='undefined')module.exports=api;else root.SyncCore=api})(this);

@@ -87,6 +87,23 @@ function applyOp(o,ctx={}){const now=Date.now(),hab=()=>{const k=typeof o.habit=
   it.updatedAt=now}
  else if(o.op==='journal'&&String(o.text||'').trim()&&typeof jnorm==='function'){const id=String(o.id||opId(ctx.file||'',ctx.i||0));
   if(!J.some(x=>x.id===id)&&!(S.tomb.journal&&S.tomb.journal[id]!==undefined)){J.push(jnorm({id,text:String(o.text).trim(),customer:o.customer||'',type:o.type||'',created:opCreated(o.date,now)}));jsave()}}
+ else if(o.op==='dept'&&typeof META!=='undefined'){ // v100s: add/update a department on a Customer Universe organisation (idempotent by org id + dept id)
+  const nm=s=>String(s||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  if(!META.cu||typeof META.cu!=='object')META.cu={orgs:{},updatedAt:0};const orgs=META.cu.orgs=META.cu.orgs||{};
+  const oname=String(o.orgName||o.org||'').trim();let oid=String(o.orgId||'').trim();
+  if(!oid){const hit=Object.values(orgs).find(x=>x&&(nm(x.name)===nm(oname)||(x.aliases||[]).some(a=>nm(a)===nm(oname))));oid=hit?hit.id:nm(oname).replace(/ /g,'-')}
+  if(!oid)return;let org=orgs[oid];const ts=+o.updatedAt||now;
+  if(!org){org=orgs[oid]={id:oid,name:oname||oid,vault:String(o.vault||''),aliases:Array.isArray(o.aliases)?o.aliases.map(String):[],notes:'',depts:{},updatedAt:ts}}
+  else{if(org.deleted&&ts>(org.updatedAt||0)){org.deleted=false;org.updatedAt=ts}if(o.vault&&!org.vault)org.vault=String(o.vault);if(Array.isArray(o.aliases))org.aliases=[...new Set([...(org.aliases||[]),...o.aliases.map(String)])]}
+  org.depts=org.depts||{};const dname=String(o.name||'').trim(),did=String(o.id||nm(dname).replace(/ /g,'-'));if(!did)return;
+  const prev=org.depts[did];
+  if(prev&&(prev.updatedAt||0)>=ts&&!o.force)return; // already applied, or edited later in the app: keep the newer copy
+  const base=prev||{id:did,name:dname,about:'',professors:[],products:'',research:'',notes:''};
+  const nx=Object.assign({},base,{id:did});
+  for(const k of['name','about','products','research','notes'])if(typeof o[k]==='string')nx[k]=o[k];
+  if(Array.isArray(o.professors))nx.professors=o.professors.filter(p=>p&&p.name).map(p=>({name:String(p.name||''),designation:String(p.designation||''),specialization:String(p.specialization||''),email:String(p.email||'')}));
+  if(typeof o.order==='number')nx.order=o.order;if(o.deleted===true)nx.deleted=true;else if(nx.deleted&&o.deleted===false)delete nx.deleted;
+  nx.updatedAt=ts;org.depts[did]=nx;META.cu.updatedAt=Math.max(META.cu.updatedAt||0,ts);META.updatedAt=Math.max(META.updatedAt||0,now);msave()}
  else if(o.op==='taskdone'&&o.id){const it=items.find(x=>x.id===o.id);if(it){it.done=true;it.doneAt=now}}}
 async function inbox1(P){let d;try{d=await download(P)}catch(e){return}if(!d)return;const now=Date.now();
  if(d.untick&&H.habits[d.untick.habit||0]){const h=H.habits[d.untick.habit||0];h.ts=h.ts||{};(d.untick.dates||[]).forEach(dt=>{h.days[dt]=0;h.ts[dt]=now})}

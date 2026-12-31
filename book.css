@@ -520,3 +520,48 @@ dialog.b-eddlg .b-edb button{padding:9px 18px;border-radius:10px;font:600 15px v
 
 /* v100p: a ticked Inbox item stays visible with its tick and struck-through text */
 .b-inbox .b-ilist li.dn .t{text-decoration:line-through;opacity:.62}
+
+/* v100s: Customer Universe department mapping */
+.dp-chip{flex:none;border:1.5px solid #0f7d63;background:#fff;color:#0f7d63;border-radius:10px;font:700 12px/1 var(--ui,system-ui);padding:4px 7px;cursor:pointer;margin-left:4px}
+.dp-chip.has{background:#0f7d63;color:#fff}
+.dp-orow{cursor:pointer}
+.dp-notebtn{display:inline-block;margin:6px 0 4px;border:1.5px solid #0f7d63;background:#fff;color:#0f7d63;border-radius:12px;font:700 13px var(--ui,system-ui);padding:6px 12px;cursor:pointer}
+#dpPanel{position:fixed;inset:0;z-index:9000;background:#fbfaf6;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 14px 40px;font-family:var(--ui,system-ui);color:#222}
+#dpPanel[hidden]{display:none}
+.dp-top{display:flex;justify-content:space-between;align-items:center;max-width:760px;margin:0 auto 6px;position:sticky;top:0;background:#fbfaf6;padding:6px 0;z-index:2}
+.dp-back,.dp-close{border:1.5px solid #1e2a5a;background:#fff;color:#1e2a5a;border-radius:12px;font:700 13px var(--ui,system-ui);padding:6px 12px;cursor:pointer}
+.dp-hd{max-width:760px;margin:4px auto 10px;text-align:center}
+.dp-kicker{font:600 12px var(--ui,system-ui);color:#0f7d63;letter-spacing:.3px}
+.dp-hd h2{font:700 26px/1.2 'Permanent Marker',Kalam,cursive;color:#1e2a5a;margin:4px 0 0}
+.dp-body{max-width:760px;margin:0 auto}
+.dp-sec{border:2px solid #0f7d63;border-radius:14px;background:#fff;padding:8px 14px 12px;margin:0 0 12px}
+.dp-sec:nth-of-type(2){border-color:#1f6aa8}.dp-sec:nth-of-type(3){border-color:#b8650f}.dp-sec:nth-of-type(4){border-color:#5e3fb0}.dp-sec:nth-of-type(5){border-color:#8a7400}
+.dp-sec h3{font:600 17px/1.2 Lora,Georgia,serif;text-align:center;margin:2px 0 8px;color:#2b2b33}
+.dp-sec h3 small{font-size:12px;color:#666}
+.dp-p{font:400 17px/25px Kalam,cursive;margin:0 0 6px;white-space:pre-wrap}
+.dp-ul{margin:0;padding-left:20px;font:400 17px/25px Kalam,cursive}
+.dp-ul li{margin:0 0 4px}
+.dp-empty{font:italic 15px Lora,Georgia,serif;color:#888;text-align:center}
+.dp-profs{list-style:none;margin:0;padding:0}
+.dp-prof{border-bottom:1px solid rgba(70,60,60,.18);padding:6px 0;display:flex;flex-direction:column;gap:1px}
+.dp-prof:last-child{border-bottom:0}
+.dp-prof b{font:700 17px/23px Kalam,cursive}
+.dp-prof span{font:400 15px/21px Kalam,cursive;color:#444}
+.dp-prof a{font:400 14px var(--ui,system-ui);color:#1f6aa8;overflow-wrap:anywhere}
+.dp-upd{margin-top:8px;font:500 12px var(--ui,system-ui);color:#777;text-align:right}
+.dp-row{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;border-bottom:1px solid rgba(70,60,60,.2);background:transparent;padding:9px 2px;cursor:pointer}
+.dp-row:last-child{border-bottom:0}
+.dp-rn{flex:1;font:700 18px/24px Kalam,cursive;color:#1e2a5a}
+.dp-rs{font:400 13px var(--ui,system-ui);color:#666;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dp-ch{color:#0f7d63;font-size:20px}
+.dp-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:6px 0 16px}
+.dp-btn{border:1.5px solid #1e2a5a;background:#1e2a5a;color:#fff;border-radius:12px;font:700 14px var(--ui,system-ui);padding:8px 16px;cursor:pointer}
+.dp-btn.lite{background:#fff;color:#1e2a5a}
+.dp-l{display:block;font:700 14px var(--ui,system-ui);color:#1e2a5a;margin:0 0 12px}
+.dp-l small{font-weight:500;color:#777}
+.dp-l input,.dp-l textarea,.dp-pf input{display:block;width:100%;box-sizing:border-box;margin-top:4px;border:1.5px solid #9aa3c7;border-radius:10px;padding:8px 10px;font:400 16px/22px Kalam,cursive;background:#fff;color:#222}
+.dp-l textarea{resize:vertical}
+.dp-pf{border:1.5px dashed #1f6aa8;border-radius:12px;padding:8px 10px;margin:6px 0;font-weight:500}
+.dp-pf label{display:block;font:600 12px var(--ui,system-ui);color:#444;margin:4px 0}
+.dp-pfh{display:flex;justify-content:space-between;align-items:center}
+.dp-x{border:0;background:transparent;color:#b8302f;font-size:16px;cursor:pointer}

@@ -419,9 +419,9 @@ function bCuPage(p){const L=bCuL(),P=bCuPages(),V=window.HMVault||{};
   const reg=[];L.forEach((e,i)=>{if(!reg.length||reg[reg.length-1].r!==e.r)reg.push({r:e.r,p:1+Math.floor(i/BKCU),n:0});reg[reg.length-1].n++});
   const idx=reg.map(x=>`<div class="b-ln b-cuix" data-bcupg="${x.p}"><span class="t">${esc(x.r||'Customer Universe')}</span><span class="b-tag">${x.n} · p.${x.p+1}</span></div>`).join('')||'<div class="b-empty">The customer list appears here once the vault list is loaded.</div>';
   const hd=`<div class="b-hd"><div class="b-title">Customer Universe<small>Hey Murph · the customer book · page 1 of ${P}</small></div></div>`;
-  return hd+bCard('mint','The customer book',`<div class="b-mut">${esc(st)}</div>${btns}`)+bCard('sky b-roomy','Regions <em>tap to open that page</em>',idx)}
+  return hd+bCard('mint','The customer book',`<div class="b-mut">${esc(st)}</div>${btns}`)+(window.HMDept?HMDept.bookCard():'')+bCard('sky b-roomy','Regions <em>tap to open that page</em>',idx)}
  const chunk=L.slice((p-1)*BKCU,p*BKCU);let rows='',r=null;
- chunk.forEach(e=>{if(e.r!==r){r=e.r;rows+=`<div class="b-sub">${esc(r||'Customer Universe')}</div>`}rows+=`<div class="b-ln b-cu" data-bcu="${esc(e.l)}"><span class="t">${esc(e.n)}</span><span class="b-tag">open ›</span></div>`});
+ chunk.forEach(e=>{if(e.r!==r){r=e.r;rows+=`<div class="b-sub">${esc(r||'Customer Universe')}</div>`}rows+=`<div class="b-ln b-cu" data-bcu="${esc(e.l)}"><span class="t">${esc(e.n)}</span><span class="b-tag">open ›</span>${window.HMDept?HMDept.rowChip(e.n,e.l):''}</div>`});
  const hd=`<div class="b-hd"><div class="b-title">Customers<small>Hey Murph · Customer Universe · page ${p+1} of ${P}</small></div></div>`;
  return hd+bCard('mint b-roomy',`${esc(chunk[0]&&chunk[0].r||'Customers')} <em>${chunk.length} on this page</em>`,rows||'<div class="b-empty">Nothing here.</div>')}
 function bCuSpread(j){return{L:bCuPage(2*j),R:bCuPage(2*j+1),fo:'Customer Universe'}}
