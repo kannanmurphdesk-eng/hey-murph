@@ -83,6 +83,9 @@ function applyOp(o,ctx={}){const now=Date.now(),hab=()=>{const k=typeof o.habit=
   if(o.list&&LN[o.list]){it.list=o.list;if(o.list!=='focus')it.top=false}
   if(o.col&&typeof BCOL!=='undefined'&&BCOL[o.col]){it.col=o.col;const tg=BCOL[o.col].tag;it.tags=(it.tags||[]).filter(t=>!FTAGS.includes(t));if(tg)it.tags.push(tg)}
   if('forder' in o){if(typeof o.forder==='number')it.forder=o.forder;else delete it.forder}
+  for(const f of['cm','prob','nxt','eu','quoted','cost','pot'])if(typeof o[f]==='string'&&o[f].trim())it[f]=o[f].trim(); // v100u: deal fields
+  if(typeof o.stage==='string'&&o.stage.trim())it.stage=o.stage.trim();
+  if(typeof o.addNote==='string'&&o.addNote.trim()&&!String(it.notes||'').includes(o.addNote.trim()))it.notes=(it.notes?String(it.notes).trim()+'\n':'')+o.addNote.trim();
   if(Array.isArray(o.addSubs)){const ss=subsOf(it),have=new Set(ss.map(x=>x.t.trim().toLowerCase()));for(const t of o.addSubs){const v=String(t||'').trim();if(v&&!have.has(v.toLowerCase())){ss.push({t:v,done:false});have.add(v.toLowerCase())}}it.subs=ss;delete it.subtasks}
   it.updatedAt=now}
  else if(o.op==='journal'&&String(o.text||'').trim()&&typeof jnorm==='function'){const id=String(o.id||opId(ctx.file||'',ctx.i||0));
